@@ -35,13 +35,13 @@ const send = async () => {
   error.value = "";
 
   try {
-    const res = await fetch("http://localhost:3001/api/akai", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        prompt: prompt.value
-      })
-    });
+    const res = await fetch("/.netlify/functions/akai", {
+  method: "POST",
+  headers: { "Content-Type": "application/json" },
+  body: JSON.stringify({
+    prompt: prompt.value,
+  }),
+});
 
     if (!res.ok) throw new Error("API error");
 

@@ -1,9 +1,11 @@
 <script setup>
-import { ref, onMounted, watch } from "vue";
+import { ref, onMounted, onUnmounted, watch } from "vue";
 import { db } from "../firebase";
 import { doc, getDoc, setDoc } from "firebase/firestore";
-import ItemTooltip from "@/components/ItemTooltip.vue";
+import ItemTooltip from "@/components/Builds/ItemTooltip.vue";
 
+import BuildRowDesktop from "./BuildRowDesktop.vue";
+import BuildRowMobile from "./BuildRowMobile.vue";
 import {
   PhXCircle,
   PhFilePlus,
@@ -13,16 +15,10 @@ import {
   PhBookOpen,
   PhSparkle,
   PhCoins,
+  PhCursorClick,
 } from "@phosphor-icons/vue";
 
-import {
-  PhSword,
-  PhShield,
-  PhHeart,
-  PhLightning,
-  PhBoot,
-  PhTarget,
-} from "@phosphor-icons/vue";
+import ItemCircle from "./Builds/ItemCircle.vue";
 
 import { STAT_META } from "@/data/builder/statmeta";
 
@@ -34,7 +30,7 @@ import itemsData from "../data/items_base.json";
 const normalize = (f) => f.toLowerCase().replace(/\s+/g, "_");
 
 const itemMap = Object.fromEntries(
-  itemsData.map((item) => [normalize(item.id) + ".webp", item])
+  itemsData.map((item) => [normalize(item.id) + ".webp", item]),
 );
 
 const getItemInfo = (filename) => {
@@ -59,11 +55,9 @@ const docRef = doc(db, "builderArray", "main");
 const items = ref([]);
 const flashMap = ref({});
 const lockedCategory = ref(null);
-const deleteTarget = ref(null);
+
 const searchQuery = ref("");
 const pickedItem = ref(null);
-
-const showDeleteConfirm = ref(false);
 
 const emblemCategories = [
   "slot1",
@@ -77,7 +71,7 @@ const visibleCategories = computed(() => {
   if (lockedCategory.value) return [lockedCategory.value];
 
   const cats = Object.keys(categorized).filter(
-    (cat) => !emblemCategories.includes(cat)
+    (cat) => !emblemCategories.includes(cat),
   );
 
   // custom ordering
@@ -122,6 +116,7 @@ const props = defineProps({
     type: Boolean,
     default: true,
   },
+  disabled: { type: Boolean, default: false },
 });
 
 const actionConfig = computed(() => {
@@ -183,26 +178,52 @@ const scrollListStyle = computed(() => {
   };
 });
 
-const resolveImage = (filename) => {
-  if (!filename) return null;
-  const entry = Object.entries(allImages).find(([key]) =>
-    key.endsWith(filename)
-  );
-  return entry ? entry[1].default : null;
-};
-
 const getCategoryFromPath = (path) => {
   const p = path.split("/");
   return p[p.length - 2];
 };
 
+// Pre-compute image URL map for O(1) lookups instead of O(n) searches
+const imageUrlMap = {};
 const categorized = {};
+
 Object.entries(allImages).forEach(([path, mod]) => {
   const cat = getCategoryFromPath(path);
+  const filename = path.split("/").pop();
+  const url = mod.default;
+
   if (!categorized[cat]) categorized[cat] = [];
   categorized[cat].push({
-    filename: path.split("/").pop(),
-    url: mod.default,
+    filename,
+    url,
+  });
+
+  // Store for fast lookup (normalize to lowercase for case-insensitive matching)
+  imageUrlMap[filename.toLowerCase()] = url;
+});
+
+const resolveImage = (filename) => {
+  if (!filename) return null;
+  return imageUrlMap[filename.toLowerCase()] || null;
+};
+
+const LEVEL_ORDER = {
+  advance: 0,
+  sparepart: 1,
+  scrap: 2,
+};
+
+const sortedPickerItems = computed(() => {
+  const list = categorized[activeCategory.value] || [];
+
+  return [...list].sort((a, b) => {
+    const ia = getItemInfo(a.filename);
+    const ib = getItemInfo(b.filename);
+
+    const la = LEVEL_ORDER[ia?.level] ?? 99;
+    const lb = LEVEL_ORDER[ib?.level] ?? 99;
+
+    return la - lb;
   });
 });
 
@@ -250,11 +271,11 @@ const allCats = Object.keys(categorized);
 
 // if physical exists → use it, otherwise fall back to first available
 const activeCategory = ref(
-  allCats.includes(PREFERRED_DEFAULT) ? PREFERRED_DEFAULT : allCats[0]
+  allCats.includes(PREFERRED_DEFAULT) ? PREFERRED_DEFAULT : allCats[0],
 );
 
 const activeIndex = ref(
-  visibleCategories.value.indexOf(activeCategory.value) || 0
+  visibleCategories.value.indexOf(activeCategory.value) || 0,
 );
 
 watch(activeIndex, (i) => {
@@ -263,15 +284,22 @@ watch(activeIndex, (i) => {
 
 const slideDir = ref("forward"); // "forward" | "back"
 
+const wrapIndex = (i, len) => {
+  return (i + len) % len;
+};
+
 const windowedCategories = computed(() => {
   const cats = visibleCategories.value;
+  const len = cats.length;
   const i = activeIndex.value;
 
+  if (!len) return [];
+
   return [
-    { cat: cats[i - 1], pos: "left" },
-    { cat: cats[i], pos: "active" },
-    { cat: cats[i + 1], pos: "right" },
-  ].filter((x) => x.cat); // remove null edges
+    { cat: cats[wrapIndex(i - 1, len)], pos: "left" },
+    { cat: cats[wrapIndex(i, len)], pos: "active" },
+    { cat: cats[wrapIndex(i + 1, len)], pos: "right" },
+  ];
 });
 
 // ===============================
@@ -332,7 +360,7 @@ const filteredItems = computed(() => {
 // ROW OPERATIONS
 // ===============================
 const addRow = async () => {
-  items.value.push(Array(15).fill(""));
+  items.value.push(Array(16).fill(""));
   await saveAll();
 
   toast.fire({
@@ -378,13 +406,15 @@ const selectedRow = ref(null);
 const selectedCol = ref(null);
 
 const openPicker = (row, col) => {
+  if (props.disabled) return; // 🚫 prevent opening picker
+
   selectedRow.value = row;
   selectedCol.value = col;
 
   const filename = items.value[row]?.[col];
-
   pickedItem.value = filename ? { ...getItemInfo(filename), filename } : null;
 
+  // set locked categories
   if (col === 8) {
     lockedCategory.value = "slot1";
     activeCategory.value = "slot1";
@@ -395,7 +425,7 @@ const openPicker = (row, col) => {
     lockedCategory.value = "slot3";
     activeCategory.value = "slot3";
   } else if (col === 11) {
-    lockedCategory.value = "slot4"; // 🔥 THIS IS THE KEY
+    lockedCategory.value = "slot4";
     activeCategory.value = "slot4";
   } else if (col === 12) {
     lockedCategory.value = "battlespell";
@@ -407,42 +437,45 @@ const openPicker = (row, col) => {
   pickerOpen.value = true;
 };
 
-const focusedItem = ref(null);
-
-const setFocusedItem = (filename) => {
-  focusedItem.value = getItemInfo(filename);
-};
-
 const setIndex = (i) => {
-  if (i < 0 || i >= visibleCategories.value.length) return;
+  const len = visibleCategories.value.length;
+  if (!len) return;
+
   slideDir.value = i > activeIndex.value ? "forward" : "back";
-  activeIndex.value = i;
+  activeIndex.value = wrapIndex(i, len);
 };
 
-const nextCat = () => {
-  if (activeIndex.value >= visibleCategories.value.length - 1) return;
-  slideDir.value = "forward";
-  activeIndex.value++;
+const isMobile = ref(false);
+
+const updateIsMobile = () => {
+  isMobile.value =
+    window.matchMedia("(pointer: coarse)").matches || window.innerWidth <= 768;
 };
 
-const prevCat = () => {
-  if (activeIndex.value <= 0) return;
-  slideDir.value = "back";
-  activeIndex.value--;
-};
+onMounted(() => {
+  updateIsMobile();
+  window.addEventListener("resize", updateIsMobile);
+});
+
+onUnmounted(() => {
+  window.removeEventListener("resize", updateIsMobile);
+});
 
 const chooseImage = async (filename) => {
+  if (props.disabled) return; // 🚫 prevent selecting
+
   const row = selectedRow.value;
   const col = selectedCol.value;
 
-  const rowArray = items.value[row];
+  pickedItem.value = { ...getItemInfo(filename), filename };
 
-  // Prevent duplicates → swap instead
+  const rowArray = items.value[row];
   const existingIndex = rowArray.indexOf(filename);
   if (existingIndex !== -1 && existingIndex !== col) {
-    const temp = rowArray[existingIndex];
-    rowArray[existingIndex] = rowArray[col];
-    rowArray[col] = temp;
+    [rowArray[existingIndex], rowArray[col]] = [
+      rowArray[col],
+      rowArray[existingIndex],
+    ];
   } else {
     rowArray[col] = filename;
   }
@@ -451,8 +484,34 @@ const chooseImage = async (filename) => {
   flashMap.value[key] = true;
   setTimeout(() => (flashMap.value[key] = false), 600);
 
-  pickerOpen.value = false;
+  if (!isMobile.value) pickerOpen.value = false;
+
   await saveAll();
+};
+
+const unequipItem = async () => {
+  const row = selectedRow.value;
+  const col = selectedCol.value;
+
+  // if (row === null || col === null) return;
+
+  // Clear slot
+  items.value[row][col] = "";
+
+  // Clear preview
+  pickedItem.value = null;
+
+  // Optional flash feedback
+  const key = `${row}-${col}`;
+  flashMap.value[key] = true;
+  setTimeout(() => (flashMap.value[key] = false), 400);
+
+  await saveAll();
+
+  // 🖥 close picker on desktop (optional)
+  if (!isMobile.value) {
+    pickerOpen.value = false;
+  }
 };
 
 onMounted(loadItems);
@@ -475,135 +534,24 @@ onMounted(loadItems);
       </button>
     </div>
 
-    <!-- SCROLLABLE BUILD LIST -->
+    <!-- ✅ ONE LOOP ONLY -->
     <div class="scroll-list" :style="scrollListStyle">
-      <div
+      <component
         v-for="{ row, localIndex, realIndex } in filteredItems"
         :key="realIndex"
-      >
-        <!-- 🧙 BATTLE SPELL (index 11) -->
-        <div class="row-container build-grid">
-          <!-- BATTLE SPELL -->
-          <div class="battle-spell-circle" @click="openPicker(localIndex, 12)">
-            <div
-              v-if="row[12]"
-              class="tooltip"
-              @mouseenter="showFloatingTooltip"
-              @mouseleave="hideFloatingTooltip"
-            >
-              <img :src="resolveImage(row[12])" />
-              <span class="tooltip-text">
-                {{ row[12].replace(/\.[^/.]+$/, "").replace(/_/g, " ") }}
-              </span>
-            </div>
-
-            <span v-else class="placeholder-icon big">
-              <PhBookOpen size="32" weight="duotone" />
-            </span>
-          </div>
-
-          <!-- TOP ROW: MAIN CIRCLES -->
-          <div class="circle-row-wrapper main-circles">
-            <div class="circle-row">
-              <div
-                v-for="(filename, colIndex) in row.slice(0, 8)"
-                :key="colIndex"
-                class="circle"
-                @click="openPicker(localIndex, colIndex)"
-              >
-                <div
-                  v-if="filename"
-                  class="tooltip"
-                  @mouseenter="showFloatingTooltip"
-                  @mouseleave="hideFloatingTooltip"
-                >
-                  <img :src="resolveImage(filename)" class="circle-img" />
-                  <ItemTooltip
-                    v-if="getItemInfo(filename)"
-                    :item="getItemInfo(filename)"
-                  />
-
-                  <!-- fallback if item not found -->
-                  <span class="tooltip-text" v-else>
-                    {{ filename.replace(/\.[^/.]+$/, "").replace(/_/g, " ") }}
-                  </span>
-                </div>
-
-                <span v-else class="placeholder-icon">
-                  <PhBackpack size="28" weight="duotone" />
-                </span>
-              </div>
-            </div>
-            <component
-              v-if="props.showDelete"
-              :is="actionConfig.icon"
-              class="delete-icon"
-              size="32"
-              weight="bold"
-              :style="{ color: actionConfig.color }"
-              @click="actionConfig.handler(realIndex)"
-            />
-          </div>
-
-          <!-- BOTTOM ROW -->
-          <div class="small-row-with-desc mobile-desc">
-            <div class="small-circles">
-              <div
-                v-for="(filename, idx) in row.slice(8, 12)"
-                :key="idx"
-                class="small-circle"
-                @click="openPicker(localIndex, idx + 8)"
-              >
-                <div
-                  v-if="filename"
-                  class="tooltip"
-                  @mouseenter="showFloatingTooltip"
-                  @mouseleave="hideFloatingTooltip"
-                >
-                  <img :src="resolveImage(filename)" class="circle-img" />
-                  <span class="tooltip-text" v-if="getItemInfo(filename)">
-                    <strong>{{ getItemInfo(filename).name }}</strong
-                    ><br />
-
-                    Type: {{ getItemInfo(filename).type }}<br />
-                    Price: {{ getItemInfo(filename).price }}<br />
-
-                    <span
-                      v-for="(v, k) in getItemInfo(filename).stats"
-                      :key="k"
-                    >
-                      {{ k.replace(/_/g, " ") }}: {{ v }}<br />
-                    </span>
-
-                    <em>{{ getItemInfo(filename).passive }}</em>
-                  </span>
-
-                  <!-- fallback if item not found -->
-                  <span class="tooltip-text" v-else>
-                    {{ filename.replace(/\.[^/.]+$/, "").replace(/_/g, " ") }}
-                  </span>
-                </div>
-
-                <span v-else class="placeholder-icon small">
-                  <PhSparkle size="18" weight="duotone" />
-                </span>
-              </div>
-            </div>
-
-            <input
-              class="title-input"
-              v-model="items[localIndex][13]"
-              @blur="saveAll"
-            />
-
-            <input
-              class="desc-inline"
-              v-model="items[localIndex][14]"
-              @blur="saveAll"
-            />
-          </div>
-        </div>
-      </div>
+        :is="isMobile ? BuildRowMobile : BuildRowDesktop"
+        :row="row"
+        :localIndex="localIndex"
+        :realIndex="realIndex"
+        :showDelete="props.showDelete"
+        :actionIcon="actionConfig.icon"
+        :actionColor="actionConfig.color"
+        :onAction="actionConfig.handler"
+        :resolveImage="resolveImage"
+        :getItemInfo="getItemInfo"
+        :openPicker="openPicker"
+        :saveAll="saveAll"
+      />
     </div>
 
     <!-- PICKER -->
@@ -612,51 +560,56 @@ onMounted(loadItems);
         <!-- ⭐ LEFT PANEL -->
         <aside class="picker-left">
           <template v-if="pickedItem">
+            <!-- FIXED HEADER -->
             <div class="item-header">
               <h3>{{ pickedItem.name }}</h3>
-            
               <img
                 v-if="pickedItem?.filename"
                 :src="resolveImage(pickedItem.filename)"
                 class="preview-icon"
               />
+              <p class="item-price">
+                <PhCoins size="16" weight="fill" color="#f5c451" />
+                {{ pickedItem.price }}
+              </p>
             </div>
 
-            
-            <p> <PhCoins size="16" weight="fill" color="#f5c451" />  {{ pickedItem.price }}</p>
+            <div class="item-scroll">
+              <ul class="stat-list">
+                <li
+                  v-for="(value, key) in pickedItem.stats"
+                  :key="key"
+                  class="stat-row"
+                >
+                  <component
+                    v-if="STAT_META[key]"
+                    :is="STAT_META[key].icon"
+                    :weight="STAT_META[key].weight"
+                    size="18"
+                    :style="{ color: STAT_META[key].color }"
+                    class="stat-icon"
+                  />
+                  <span class="stat-label">
+                    {{ STAT_META[key]?.label || key.replace(/_/g, " ") }}
+                  </span>
+                  <span class="stat-value">
+                    {{ value }}
+                  </span>
+                </li>
+              </ul>
 
-            <ul class="stat-list">
-              <li
-                v-for="(value, key) in pickedItem.stats"
-                :key="key"
-                class="stat-row"
-              >
-                <component
-                  v-if="STAT_META[key]"
-                  :is="STAT_META[key].icon"
-                  :weight="STAT_META[key].weight"
-                  size="18"
-                  :style="{ color: STAT_META[key].color }"
-                  class="stat-icon"
-                />
-
-                <span class="stat-label">
-                  {{ STAT_META[key]?.label || key.replace(/_/g, " ") }}
-                </span>
-
-                <span class="stat-value">
-                  {{ value }}
-                </span>
-              </li>
-            </ul>
-
-            <p>
-              <em>{{ pickedItem.passive }}</em>
-            </p>
+              <p class="item-passive">
+                <em>{{ pickedItem.passive }}</em>
+              </p>
+            </div>
           </template>
 
+          <!-- 👇 EMPTY STATE -->
           <template v-else>
-            <p>Select or hover an item to view details</p>
+            <div class="empty-picker-hint">
+              <PhCursorClick size="28" weight="duotone" />
+              <p>Hover or select an item<br />to see details</p>
+            </div>
           </template>
         </aside>
 
@@ -680,25 +633,47 @@ onMounted(loadItems);
               </transition-group>
             </div>
 
-            <PhXCircle
-              class="delete-icon"
-              size="32"
-              weight="bold"
-              @click="pickerOpen = false"
-            />
+          <div
+  style="
+    display: flex;
+    gap: 10px;
+    align-items: center;
+    margin-left: auto;
+  "
+>
+              <!-- UNEQUIP -->
+              <PhBackpack
+                v-if="pickedItem"
+                class="delete-icon"
+                size="28"
+                weight="bold"
+                title="Unequip"
+                @click="unequipItem"
+              />
+
+              <!-- CLOSE -->
+              <PhXCircle
+                class="delete-icon"
+                size="32"
+                weight="bold"
+                title="Close"
+                @click="pickerOpen = false"
+              />
+            </div>
           </div>
 
           <div class="picker-grid">
             <!-- your existing picker icons -->
             <div
-              v-for="img in categorized[activeCategory]"
+              v-for="img in sortedPickerItems"
               :key="img.filename"
               class="picker-item tooltip"
               @mouseenter="
-                pickedItem = {
+                !isMobile &&
+                (pickedItem = {
                   ...getItemInfo(img.filename),
                   filename: img.filename,
-                }
+                })
               "
               @mouseleave="hideFloatingTooltip"
               @click="chooseImage(img.filename)"
@@ -851,16 +826,18 @@ onMounted(loadItems);
   margin-bottom: 20px;
 
   background:
-    /* inner grid pixels */ linear-gradient(
-      90deg,
-      rgba(255, 255, 255, 0.04) 1px,
-      transparent 1px
-    ),
+    /* inner grid pixels */
+    linear-gradient(90deg, rgba(255, 255, 255, 0.04) 1px, transparent 1px),
     linear-gradient(0deg, rgba(255, 255, 255, 0.04) 1px, transparent 1px),
     /* base panel */ linear-gradient(180deg, #1a1f2b, #0f131c);
-  background-size: 6px 6px, 6px 6px, 100% 100%;
+  background-size:
+    6px 6px,
+    6px 6px,
+    100% 100%;
   border: 2px solid #0a262e;
-  box-shadow: 0 0 0 2px #0b0f18 inset, 0 0 18px rgba(79, 209, 255, 0.25);
+  box-shadow:
+    0 0 0 2px #0b0f18 inset,
+    0 0 18px rgba(79, 209, 255, 0.25);
   /* image-rendering: pixelated;   */
   padding: 12px 14px;
 
@@ -915,7 +892,9 @@ onMounted(loadItems);
   justify-content: center;
   align-items: center;
   cursor: pointer;
-  transition: box-shadow 0.2s ease, transform 0.2s ease;
+  transition:
+    box-shadow 0.2s ease,
+    transform 0.2s ease;
 }
 
 .circle:hover {
@@ -928,10 +907,6 @@ onMounted(loadItems);
   object-fit: contain;
 }
 
-.placeholder {
-  font-size: 32px;
-  color: #777;
-}
 .placeholder-icon {
   display: flex;
   align-items: center;
@@ -985,37 +960,44 @@ onMounted(loadItems);
 }
 
 .picker-container {
-  width: 80%;
+  width: 70%;
+  height: 400px;
   max-height: 80%;
   padding: 20px;
 
   display: grid; /* ← keep grid only */
   grid-template-columns: 280px 1fr; /* ← left | right */
+  grid-template-rows: 1fr; /* 🔥 critical */
   gap: 16px;
   align-items: stretch;
 
-  background: linear-gradient(
-      90deg,
-      rgba(255, 255, 255, 0.04) 1px,
-      transparent 1px
-    ),
+  background:
+    linear-gradient(90deg, rgba(255, 255, 255, 0.04) 1px, transparent 1px),
     linear-gradient(0deg, rgba(255, 255, 255, 0.04) 1px, transparent 1px),
     linear-gradient(180deg, #1a1f2b, #0f131c);
-  background-size: 6px 6px, 6px 6px, 100% 100%;
+  background-size:
+    6px 6px,
+    6px 6px,
+    100% 100%;
   border: 2px solid #0a262e;
-  box-shadow: 0 0 0 2px #0b0f18 inset, 0 0 18px rgba(79, 170, 255, 0.25);
+  box-shadow:
+    0 0 0 2px #0b0f18 inset,
+    0 0 18px rgba(79, 170, 255, 0.25);
   border-radius: 14px;
 
   overflow: visible !important;
 }
 
 .picker-left {
+  display: flex;
+  flex-direction: column;
+  min-height: 0; /* 🔥 REQUIRED */
+
   background: rgba(0, 0, 0, 0.35);
   border: 1px solid #24303f;
   border-radius: 10px;
   padding: 12px;
 }
-
 
 .picker-left .item-header {
   display: flex;
@@ -1023,9 +1005,36 @@ onMounted(loadItems);
   align-items: center; /* ⬅ center horizontally */
   text-align: center; /* ⬅ center the title text */
   gap: 8px;
-  margin-bottom: 10px;
+}
+.empty-picker-hint {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+
+  color: rgba(255, 255, 255, 0.55);
+  text-align: center;
+  font-size: 14px;
 }
 
+.empty-picker-hint svg {
+  opacity: 0.6;
+}
+
+.item-scroll {
+  flex: 1; /* takes remaining space */
+  min-height: 0; /* 🔥 again required */
+  overflow-y: auto;
+  padding-right: 6px;
+
+  scroll-behavior: smooth;
+  -webkit-overflow-scrolling: touch;
+
+  scrollbar-width: thin;
+  scrollbar-color: rgba(140, 140, 140, 0.5) transparent;
+}
 
 .preview-icon {
   width: 96px;
@@ -1058,13 +1067,15 @@ onMounted(loadItems);
 }
 
 .stat-value {
-  opacity: .9;
+  opacity: 0.9;
 }
-
 
 .picker-right {
   display: flex;
   flex-direction: column;
+
+  min-height: 0; /* 🔥 absolutely required */
+  overflow: hidden;
 }
 
 /* Tabs header */
@@ -1073,39 +1084,6 @@ onMounted(loadItems);
   justify-content: space-between;
   align-items: center;
   margin-bottom: 16px;
-}
-
-.category-tabs {
-  display: flex;
-  gap: 10px;
-  overflow-x: auto;
-  max-width: calc(100% - 70px);
-}
-
-.tab {
-  background: #6a5555;
-  padding: 6px 12px;
-  border-radius: 6px;
-  cursor: pointer;
-  font-weight: 600;
-  color: white;
-  white-space: nowrap;
-  transition: 0.15s;
-}
-.tab.disabled {
-  opacity: 0.35;
-  pointer-events: none;
-}
-
-.tab.active {
-  background: #f5c451;
-}
-
-.single-tab-nav {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  font-weight: 700;
 }
 
 .single-tab-nav button {
@@ -1128,19 +1106,21 @@ onMounted(loadItems);
   gap: 24px;
   width: 100%; /* 🔥 fills header space */
   pointer-events: auto;
-  overflow-x: auto;       /* 👈 allow scroll */
+  overflow-x: auto; /* 👈 allow scroll */
   overflow-y: hidden;
   max-width: 100%;
-
 }
 
 .carousel-item {
-  min-width: 90px; /* 🔥 keeps spacing consistent */  
+  min-width: 90px; /* 🔥 keeps spacing consistent */
   text-align: center;
   font-weight: 700;
   letter-spacing: 0.5px;
   cursor: pointer;
-  transition: opacity 0.25s ease, transform 0.25s ease, filter 0.25s ease;
+  transition:
+    opacity 0.25s ease,
+    transform 0.25s ease,
+    filter 0.25s ease;
 }
 
 /* Center (active) */
@@ -1169,13 +1149,13 @@ onMounted(loadItems);
 .carousel-track {
   display: flex;
   justify-content: center;
-  gap: 24px;
-   flex-wrap: nowrap;      /* 👈 prevent multi-row wrap */
+  gap: 0px;
+  flex-wrap: nowrap; /* 👈 prevent multi-row wrap */
   min-width: max-content; /* 👈 keep items in one line */
 }
 
 .carousel-tabs::-webkit-scrollbar {
-  display: none;          /* optional: hide scrollbar */
+  display: none; /* optional: hide scrollbar */
 }
 .carousel-track {
   position: relative; /* allow absolute stacking */
@@ -1188,7 +1168,6 @@ onMounted(loadItems);
   left: 0;
   right: 0;
 }
-
 
 /* Entering / leaving positions */
 .slide-left-enter-from {
@@ -1214,20 +1193,11 @@ onMounted(loadItems);
 .slide-left-leave-active,
 .slide-right-enter-active,
 .slide-right-leave-active {
-  transition: transform 0.25s ease, opacity 0.25s ease;
+  transition:
+    transform 0.25s ease,
+    opacity 0.25s ease;
 }
 
-.current-tab {
-  padding: 6px 12px;
-  background: #f5c451;
-  color: #333;
-  border-radius: 8px;
-}
-
-.close-icon {
-  cursor: pointer;
-  transition: 0.15s ease;
-}
 .close-icon:hover {
   transform: scale(1.12);
   opacity: 0.7;
@@ -1237,7 +1207,7 @@ onMounted(loadItems);
 .picker-grid {
   flex: 1;
   padding-right: 10px;
-  
+  min-height: 0; /* 🔥 again required */
 
   display: grid;
   grid-template-columns: repeat(auto-fill, 90px);
@@ -1245,7 +1215,7 @@ onMounted(loadItems);
 
   /* 🔥 SAME SCROLL UI */
   overflow-y: auto;
-  overflow: visible !important;
+  overflow-x: hidden;
 
   scroll-behavior: smooth;
   -webkit-overflow-scrolling: touch;
@@ -1259,27 +1229,6 @@ onMounted(loadItems);
   cursor: pointer;
 }
 
-/* Flash animation */
-.flash {
-  animation: flashGreen 0.6s ease-out;
-}
-
-@keyframes flashGreen {
-  0% {
-    box-shadow: 0 0 20px rgba(0, 255, 100, 0.8);
-    background-color: rgba(0, 255, 120, 0.3);
-    transform: scale(1.15);
-  }
-  50% {
-    box-shadow: 0 0 10px rgba(0, 255, 100, 0.4);
-  }
-  100% {
-    box-shadow: none;
-    background-color: #cacaca;
-    transform: scale(1);
-  }
-}
-
 /* TITLE INPUT */
 .title-input {
   background-color: #000000;
@@ -1291,18 +1240,6 @@ onMounted(loadItems);
 
   font-size: 16px;
 
-  border-radius: 6px;
-  border: 1px solid #2f2f2f;
-}
-
-/* DESCRIPTION INPUT */
-.desc-input {
-  background-color: #000000;
-  color: white;
-  width: 100%;
-  margin-top: 10px;
-  padding: 6px 10px;
-  min-height: 60px;
   border-radius: 6px;
   border: 1px solid #2f2f2f;
 }
@@ -1329,7 +1266,9 @@ onMounted(loadItems);
   justify-content: center;
 
   cursor: pointer;
-  transition: box-shadow 0.2s ease, transform 0.2s ease;
+  transition:
+    box-shadow 0.2s ease,
+    transform 0.2s ease;
 }
 
 .battle-spell-circle:hover {
@@ -1343,11 +1282,6 @@ onMounted(loadItems);
 }
 
 /* SMALL CIRCLES */
-.small-circle-row {
-  display: flex;
-  gap: 12px;
-  margin-top: 8px;
-}
 
 .small-circle {
   width: 50px;
@@ -1366,16 +1300,6 @@ onMounted(loadItems);
   align-items: center;
 }
 
-.small-circle-img {
-  width: 90%;
-  height: 90%;
-  object-fit: contain;
-}
-
-.placeholder-sm {
-  font-size: 20px;
-  color: #777;
-}
 /* SMALL CIRCLES + DESCRIPTION IN ONE ROW */
 .small-row-with-desc {
   display: flex;
@@ -1422,7 +1346,9 @@ onMounted(loadItems);
 
   opacity: 0;
   pointer-events: none;
-  transition: opacity 0.12s ease, transform 0.12s ease;
+  transition:
+    opacity 0.12s ease,
+    transform 0.12s ease;
 }
 
 /* optional hover fade-in */
@@ -1461,7 +1387,9 @@ onMounted(loadItems);
   cursor: pointer;
   white-space: nowrap;
 
-  transition: transform 0.15s ease, box-shadow 0.15s ease;
+  transition:
+    transform 0.15s ease,
+    box-shadow 0.15s ease;
 }
 
 .add-build-btn:hover {
@@ -1475,32 +1403,8 @@ onMounted(loadItems);
   box-shadow: none;
 }
 
-/* =========================
-   MODAL TABS (DESKTOP)
-   ========================= */
-.modal-tab {
-  background: #6a5555;
-  padding: 6px 14px;
-  border-radius: 8px;
-
-  font-size: 14px;
-  font-weight: 600;
-  color: white;
-
-  cursor: pointer;
-  white-space: nowrap;
-
-  transition: background 0.15s ease, transform 0.15s ease;
-}
-
 .modal-tab:hover {
   background: #907979;
-}
-
-.modal-tab.active {
-  background: #f5c451;
-  color: #6a5555;
-  font-weight: 800;
 }
 
 /* ===========================
@@ -1520,16 +1424,16 @@ onMounted(loadItems);
   /* =========================
      GRID FOUNDATION
      ========================= */
+  /*      
   .build-grid {
     display: grid;
-    grid-template-columns: auto 1fr auto;
+    grid-template-columns: auto auto auto auto; 
     grid-template-areas:
-      "main   main   main"
-      "spell  small  delete"
-      "title  desc   desc";
-
+      "main   main   main   main"
+      "spell  small  small  delete"
+      "title  desc   desc   desc";
     gap: 8px;
-  }
+  } */
 
   /* =========================
      GRID AREA MAPPING
@@ -1644,7 +1548,7 @@ onMounted(loadItems);
   .picker-grid {
     grid-template-columns: repeat(auto-fill, 56px);
     gap: 8px;
-    overflow: visible !important;
+    /* overflow: visible !important; */
   }
 
   .picker-item img {
@@ -1658,48 +1562,181 @@ onMounted(loadItems);
 
   .row-container {
     border: 0px;
-    box-shadow: 0 0 0 1px #0b0f18 inset, 0 0 8px rgba(79, 209, 255, 0.25);
+    box-shadow:
+      0 0 0 1px #0b0f18 inset,
+      0 0 8px rgba(79, 209, 255, 0.25);
     /* image-rendering: pixelated;   */
   }
 
-   .picker-container {
+  .picker-container {
     grid-template-columns: 1fr;
     grid-template-rows: auto 1fr;
+    width: 80%;
+    height: 600px;
   }
 
   .picker-left {
-    order: 1;   /* top */
+    order: 1; /* top */
+    height: 240px;
   }
 
-    .picker-left .preview-icon {
-    display: none;
+  .picker-left .preview-icon {
+    /* display: none; */
+    width: 64px;
+    height: 64px;
   }
   .picker-left .item-header {
     gap: 0px;
   }
-   .picker-left .item-header br {
+  .picker-left .item-header br {
     display: none;
   }
   .picker-right {
-    order: 2;   /* bottom */
+    order: 2; /* bottom */
   }
 
-   .carousel-item {
-    font-size: 14px;      /* 🔽 smaller text */
-    min-width: 64px;      /* 🔽 narrower tabs */
-    letter-spacing: .2px;
+  .carousel-item {
+    font-size: 14px; /* 🔽 smaller text */
+    min-width: 64px; /* 🔽 narrower tabs */
+    letter-spacing: 0.2px;
     flex: 0 0 auto;
   }
-
 
   .carousel-track {
     gap: 12px;
   }
-
-  
 }
 
 .swal2-container {
   z-index: 9999 !important;
+}
+
+/* MOBILE ONLY */
+.build-grid.mobile {
+  display: grid;
+  grid-template-rows: auto auto auto;
+  row-gap: 8px;
+}
+
+/* ===== ROW 1 ===== */
+/* FORCE SINGLE ROW */
+.row-main {
+  display: flex; /* 🔥 switch from grid */
+  flex-wrap: nowrap; /* 🔥 never wrap */
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  overflow: hidden; /* 🔥 prevent second row */
+}
+
+/* delete icon */
+.row-main .delete-icon {
+  justify-self: center;
+  align-self: center;
+}
+
+/* ===== ROW 2 ===== */
+.row-secondary {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  gap: 6px;
+}
+
+/* left */
+.spell-group {
+  flex: 0 0 auto; /* left: fixed */
+}
+
+.emblem-group {
+  flex: 1 1 auto; /* 🔥 stretches */
+  display: flex;
+  justify-content: center;
+  gap: 6px;
+}
+
+.item-group {
+  display: flex;
+  flex-wrap: nowrap; /* 🔥 critical */
+  gap: 6px;
+  flex: 0 0 auto;
+  align-items: center;
+}
+
+/* ===== ROW 3 ===== */
+.row-text {
+  display: flex; /* 🔥 switch from grid */
+  gap: 6px;
+  width: 100%;
+}
+
+.row-text .title-input {
+  flex: 0 0 80px; /* fixed, compact title */
+  min-width: 80px;
+}
+
+.row-text .desc-inline {
+  flex: 1 1 auto; /* 🔥 this is the key */
+  min-width: 0; /* 🔥 allow shrinking properly */
+}
+
+/* compact inputs */
+.build-grid.mobile .title-input {
+  width: 90px;
+  font-size: 10px;
+  height: 22px;
+}
+
+.build-grid.mobile .desc-inline {
+  width: 100%;
+  font-size: 10px;
+  height: 22px;
+}
+
+@media (max-width: 600px) {
+  .scroll-list {
+    width: 100%;
+    max-width: 100%;
+  }
+}
+
+@media (max-width: 600px) {
+  .row-container .circle,
+  .row-container .small-circle,
+  .row-container .battle-spell-circle {
+    width: 32px !important;
+    height: 32px !important;
+    min-width: 32px;
+    min-height: 32px;
+  }
+}
+
+@media (max-width: 600px) {
+  .row-main {
+    grid-template-columns: repeat(6, auto) auto;
+    justify-content: start;
+  }
+
+  .row-secondary {
+    grid-template-columns: repeat(6, auto);
+    justify-content: start;
+  }
+}
+@media (max-width: 600px) {
+  .build-grid.mobile {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 600px) {
+  .build-grid.mobile .title-input {
+    width: 80px;
+    max-width: 80px;
+  }
+
+  .build-grid.mobile .desc-inline {
+    width: 100%;
+    max-width: 100%;
+  }
 }
 </style>

@@ -1,5 +1,75 @@
 <template>
   <div class="battle-screen" :style="{ backgroundImage: `url(${battleBg})` }">
+
+<!-- HERO STATS -->
+<div
+  v-if="showHeroStats"
+  class="hero-stats"
+  @click="showHeroStats = false"
+>
+  <!-- <div class="stat-row">
+    <PhHeartbeat /> {{ state.hero.hp }} / {{ state.hero.maxHp }}
+  </div> -->
+ <div class="stat-row" data-tip="Attack">
+  <PhSword /> {{ Math.round(state.hero.atk) }}
+</div>
+
+<div class="stat-row" data-tip="Armor">
+  <PhShieldCheckered /> {{ Math.round(state.hero.armor) }}
+</div>
+
+<div class="stat-row" data-tip="Attack Speed">
+  <PhLightning /> {{ state.hero.attackSpeed.toFixed(2) }}
+</div>
+
+</div>
+
+<div
+  v-else
+  class="fullscreen-hud"
+  @click="showHeroStats = true"
+>
+  <div class="hud-grid">
+ <div class="hud-stat" data-tip="HP Regen">
+  <span class="stat-label"><PhPlusSquare /> <span class="stat-name">HP Regen</span></span>
+  <span class="stat-value">{{ Math.round(state.hero.hpRegen) }}</span>
+</div>
+
+<div class="hud-stat" data-tip="Attack">
+  <span class="stat-label"><PhSword /> <span class="stat-name">Attack</span></span>
+  <span class="stat-value">{{ Math.round(state.hero.atk) }}</span>
+</div>
+
+<div class="hud-stat" data-tip="Magic Power">
+  <span class="stat-label"><PhMagicWand /> <span class="stat-name">Magic Power</span></span>
+  <span class="stat-value">{{ Math.round(state.hero.magic) }}</span>
+</div>
+
+<div class="hud-stat" data-tip="Armor">
+  <span class="stat-label"><PhShieldCheckered /> <span class="stat-name">Armor</span></span>
+  <span class="stat-value">{{ Math.round(state.hero.armor) }}</span>
+</div>
+
+<div class="hud-stat" data-tip="Magic Defense">
+  <span class="stat-label"><PhShield /> <span class="stat-name">Magic Def</span></span>
+  <span class="stat-value">{{ Math.round(state.hero.magicDef) }}</span>
+</div>
+
+<div class="hud-stat" data-tip="Attack Speed">
+  <span class="stat-label"><PhLightning /> <span class="stat-name">Atk Speed</span></span>
+  <span class="stat-value">{{ state.hero.attackSpeed.toFixed(2) }}</span>
+</div>
+
+<div class="hud-stat" data-tip="Move Speed">
+  <span class="stat-label"><PhBoot /> <span class="stat-name">Move Speed</span></span>
+  <span class="stat-value">{{ Math.round(state.hero.moveSpeed) }}</span>
+</div>
+
+  </div>
+</div>
+
+
+
     <!-- HERO -->
     <div ref="heroWrap" class="unit-wrapper hero-wrapper">
       <div
@@ -55,13 +125,14 @@
     </div>
 
     <!-- DAMAGE FLOAT -->
+  
     <div ref="damageLayer" class="damage-layer">
-    <!-- COMBO DAMAGE FLOAT -->
-    <div v-if="state.combat.comboHits > 1">
-      <PhBoxingGlove /> x {{ state.combat.comboHits }}
-    </div>
-    </div>
-    <div v-if="state.combat.comboHits > 0" class="combo-indicator">
+  <div v-if="state.combat.comboHits > 1" class="combo-glove">
+    <PhBoxingGlove /> x {{ state.combat.comboHits }}
+  </div>
+</div>
+
+<div v-if="state.combat.comboHits > 0" class="combo-indicator">
       <span class="combo-dmg">
         {{ state.combat.comboDamage }}
       </span>
@@ -82,7 +153,9 @@
 
 <script setup>
 import { ref, computed, onMounted, defineExpose } from "vue";
-import { PhBoxingGlove } from "@phosphor-icons/vue";
+import { PhBoot, PhBoxingGlove, PhHeartBreak, PhMagicWand, PhPlusSquare, PhShield } from "@phosphor-icons/vue";
+import { PhSword, PhShieldCheckered, PhHeartbeat, PhLightning } from "@phosphor-icons/vue";
+
 import gsap from "gsap";
 import battleBg from "../assets/img/battlescreen/bg.png";
 import heroSprite from "../assets/img/battlescreen/hero.png";
@@ -90,6 +163,9 @@ import enemySprite from "../assets/img/battlescreen/enemy.png";
 
 const showReset = ref(false);
 let resetTimer = null;
+
+const showHeroStats = ref(true); // start compact
+
 
 const heroWrap = ref(null);
 const enemyWrap = ref(null);
@@ -235,6 +311,22 @@ defineExpose({
   pointer-events: none;
   z-index: 50;
 }
+.combo-glove {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+
+  display: flex;
+  align-items: center;
+  gap: 4px;
+
+  font-weight: 900;
+  font-size: 14px;
+  color: #ffd166;
+
+  text-shadow: 1px 1px 0 #000;
+  z-index: 60;
+}
 
 .damage {
   position: absolute;
@@ -356,6 +448,223 @@ defineExpose({
     transform: translateX(120%);
   }
 }
+.hero-stats {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  cursor: pointer;
+
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+
+  padding: 6px 10px;
+  font-size: 10px;
+  font-weight: 800;
+
+  background: rgba(0,0,0,.50);
+  border-radius: 10px;
+  color: white;
+  box-shadow: 0 0 10px rgba(0,0,0,.6);
+  z-index: 60;
+}
+.hero-stats-toggle {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  font-size: 14px;
+  cursor: pointer;
+  z-index: 60;
+}
+
+
+.stat-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+}
+
+.stat-row svg {
+  width: 16px;
+  height: 16px;
+}
+
+.stat-row {
+  position: relative;
+  /* cursor: pointer; */
+}
+
+/* reuse same tooltip logic */
+.stat-row::after {
+  content: attr(data-tip);
+  position: absolute;
+  bottom: 115%;
+  left: 50%;
+  transform: translateX(-50%) translateY(6px);
+  background: rgba(0,0,0,.85);
+  color: #ffd166;
+  font-size: 10px;
+  font-weight: 800;
+  padding: 4px 8px;
+  border-radius: 6px;
+  white-space: nowrap;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity .15s ease, transform .15s ease;
+  z-index: 500;
+}
+
+.stat-row::before {
+  content: "";
+  position: absolute;
+  bottom: 105%;
+  left: 50%;
+  transform: translateX(-50%) translateY(6px);
+  border: 5px solid transparent;
+  border-top-color: rgba(0,0,0,.85);
+  opacity: 0;
+  transition: opacity .15s ease, transform .15s ease;
+}
+
+.stat-row:hover::after,
+.stat-row:hover::before {
+  opacity: 1;
+  transform: translateX(-50%) translateY(0);
+}
+
+.fullscreen-hud {
+  position: absolute;
+  inset: 0;
+  z-index: 200;
+  background: radial-gradient(
+    circle at center,
+    rgba(20,20,20,0.92),
+    rgba(0,0,0,0.95)
+  );
+  display: grid;
+  place-items: center;
+  animation: hudFadeIn .25s ease;
+}
+
+
+@keyframes hudFadeIn {
+  from { opacity: 0; }
+  to   { opacity: 1; }
+}
+
+.hud-card {
+  width: min(420px, 92%);
+  background: linear-gradient(180deg, #1b1f2a16, #0f131c25);
+  border-radius: 18px;
+  padding: 22px 20px 20px;
+  box-shadow:
+    0 0 0 1px rgba(255,209,102,.15),
+    0 20px 40px rgba(0, 0, 0, 0.249),
+    0 0 25px rgba(255,209,102,.25);
+  color: white;
+}
+
+.hud-title {
+  text-align: center;
+  font-weight: 900;
+  letter-spacing: 2px;
+  font-size: 12px;
+  color: #ffd166;
+  margin-bottom: 14px;
+}
+
+.hud-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 2px 2px;
+}
+
+.hud-stat {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 10px;
+  background: rgba(255,255,255,0.04);
+  font-weight: 700;
+  font-size: 13px;
+}
+
+.hud-stat svg {
+  opacity: .85;
+    width: 16px;
+  height: 16px;
+}
+.stat-label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.stat-name {
+  font-size: 11px;
+  opacity: 0.7;
+  font-weight: 600;
+}
+.stat-value {
+  font-weight: 800;
+}
+.hud-stat {
+  position: relative;
+  /* cursor: help; */
+}
+
+/* tooltip bubble */
+.hud-stat::after {
+  content: attr(data-tip);
+  position: absolute;
+  bottom: 115%;
+  left: 50%;
+  transform: translateX(-50%) translateY(6px);
+  background: rgba(0,0,0,.85);
+  color: #ffd166;
+  font-size: 10px;
+  font-weight: 800;
+  padding: 4px 8px;
+  border-radius: 6px;
+  white-space: nowrap;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity .15s ease, transform .15s ease;
+  z-index: 500;
+}
+
+/* arrow */
+.hud-stat::before {
+  content: "";
+  position: absolute;
+  bottom: 105%;
+  left: 50%;
+  transform: translateX(-50%) translateY(6px);
+  border: 5px solid transparent;
+  border-top-color: rgba(0,0,0,.85);
+  opacity: 0;
+  transition: opacity .15s ease, transform .15s ease;
+}
+
+/* show on hover */
+.hud-stat:hover::after,
+.hud-stat:hover::before {
+  opacity: 1;
+  transform: translateX(-50%) translateY(0);
+}
+
+
+.hud-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(140px,1fr));
+  gap: 8px;
+  padding: 8px;
+  background: linear-gradient(180deg,#1a1f2b73,#0f131c62);
+  border-radius: 16px;
+}
+
+
 
 /* HP BAR (slight override) */
 .hp-row .entity-hp {

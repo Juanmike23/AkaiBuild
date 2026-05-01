@@ -1,7 +1,7 @@
 <template>
   <!-- TABS -->
   <div v-if="activeTab === 'fav'" class="favorite-section">
-    <h2 class="fav-title">TOP 3</h2>
+    <h2 class="fav-title">Favorite</h2>
 
   
 
@@ -11,6 +11,7 @@
       :key="favoriteSlots.join('-')"
       :onlyIndexes="favoriteSlots"
       :showHeader="false"
+      :disabled="true"
       actionType="switch"
       actionLabel="Change"
       scrollHeight="100%"

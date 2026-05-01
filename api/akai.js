@@ -2,12 +2,28 @@ import fetch from "node-fetch";
 import * as cheerio from "cheerio";
 import OpenAI from "openai";
 
-export async function akaiHandler(req, res) {
+export default async (event) => {
+  // ✅ Handle CORS preflight
+  if (event.httpMethod === "OPTIONS") {
+    return new Response(null, {
+      headers: {
+        "Access-Control-Allow-Origin": "*",
+        "Access-Control-Allow-Methods": "POST, OPTIONS",
+        "Access-Control-Allow-Headers": "Content-Type",
+      },
+    });
+  }
+
+  if (event.httpMethod !== "POST") {
+    return new Response("Method Not Allowed", { status: 405 });
+  }
+
   try {
-    // ✅ Env is available here
     if (!process.env.OPENAI_API_KEY) {
       throw new Error("OPENAI_API_KEY is missing");
     }
+
+    const { prompt } = JSON.parse(event.body || "{}");
 
     const openai = new OpenAI({
       apiKey: process.env.OPENAI_API_KEY,
@@ -28,7 +44,8 @@ export async function akaiHandler(req, res) {
       messages: [
         {
           role: "system",
-          content: "You summarize Mobile Legends patch notes accurately. No guessing."
+          content:
+            "You summarize Mobile Legends patch notes accurately. No guessing.",
         },
         {
           role: "user",
@@ -40,14 +57,34 @@ ${text}
 TASK:
 - Extract ONLY the LATEST patch
 - Bullet points
-          `
-        }
+${prompt ? `- User prompt: ${prompt}` : ""}
+          `,
+        },
       ],
     });
 
-    res.json({ reply: completion.choices[0].message.content });
+    return new Response(
+      JSON.stringify({
+        reply: completion.choices[0].message.content,
+      }),
+      {
+        headers: {
+          "Content-Type": "application/json",
+          "Access-Control-Allow-Origin": "*",
+        },
+      }
+    );
   } catch (err) {
-    console.error("Akai handler error:", err);
-    res.status(500).json({ error: err.message });
+    console.error("Akai function error:", err);
+
+    return new Response(
+      JSON.stringify({ error: err.message }),
+      {
+        status: 500,
+        headers: {
+          "Access-Control-Allow-Origin": "*",
+        },
+      }
+    );
   }
-}
+};

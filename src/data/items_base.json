@@ -4,6 +4,7 @@
     "name": "Berserker Fury",
     "category": "Attack",
     "price": 2390,
+    "level": "advance",
     "stats": { "physical_attack": 65, "crit_chance": 25 },
     "passive": "Increases critical damage."
   },
@@ -12,6 +13,7 @@
     "name": "Blade of Despair",
     "category": "Attack",
     "price": 3010,
+    "level": "advance",
     "stats": { "physical_attack": 160, "movement_speed": 5 },
     "passive": "Deals extra damage vs low HP targets."
   },
@@ -20,6 +22,7 @@
     "name": "Blade of the Heptaseas",
     "category": "Attack",
     "price": 1950,
+    "level": "advance",
     "stats": { "physical_attack": 65, "hp": 250 },
     "passive": "Bonus damage if not hit or hit others recently."
   },
@@ -28,6 +31,7 @@
     "name": "Hunter Strike",
     "category": "Attack",
     "price": 2010,
+    "level": "advance",
     "stats": { "physical_attack": 80, "cooldown_reduction": 10 },
     "passive": "Movement speed after hitting same target."
   },
@@ -36,6 +40,7 @@
     "name": "Rose Gold Meteor",
     "category": "Attack",
     "price": 2270,
+    "level": "advance",
     "stats": { "physical_attack": 60, "attack_speed": 25 },
     "passive": "Gain shield & movement speed at low HP."
   },
@@ -44,6 +49,7 @@
     "name": "Sea Halberd",
     "category": "Attack",
     "price": 2200,
+    "level": "advance",
     "stats": { "physical_attack": 70, "attack_speed": 25 },
     "passive": "Reduces regen & shield effects on hit."
   },
@@ -52,6 +58,7 @@
     "name": "Malefic Gun",
     "category": "Attack",
     "price": 1980,
+    "level": "advance",
     "stats": { "physical_attack": 45, "attack_speed": 25, "lifesteal": 15 },
     "passive": "Penetration & movement speed on hit."
   },
@@ -60,6 +67,7 @@
     "name": "War Axe",
     "category": "Attack",
     "price": 2110,
+    "level": "advance",
     "stats": { "physical_attack": 70, "cooldown_reduction": 10 },
     "passive": "Stack physical attack on hit."
   },
@@ -68,6 +76,7 @@
     "name": "Endless Battle",
     "category": "Attack",
     "price": 2470,
+    "level": "advance",
     "stats": { "physical_attack": 65, "hp": 250, "cooldown_reduction": 10 },
     "passive": "Next basic attack deals true damage after skill."
   },
@@ -76,6 +85,7 @@
     "name": "Windtalker",
     "category": "Attack",
     "price": 1870,
+    "level": "advance",
     "stats": { "attack_speed": 40, "movement_speed": 20, "crit_chance": 10 },
     "passive": "AoE magic damage proc on attack."
   },
@@ -84,6 +94,7 @@
     "name": "Scarlet Phantom",
     "category": "Attack",
     "price": 2020,
+    "level": "advance",
     "stats": { "physical_attack": 30, "attack_speed": 20, "crit_chance": 25 },
     "passive": "Increases attack speed & crit chance on crit."
   },
@@ -92,6 +103,7 @@
     "name": "Haas Claws",
     "category": "Attack",
     "price": 1818,
+    "level": "advance",
     "stats": { "physical_attack": 70, "lifesteal": 10 },
     "passive": "High lifesteal."
   },
@@ -100,6 +112,7 @@
     "name": "Demon Hunter Sword",
     "category": "Attack",
     "price": 2180,
+    "level": "advance",
     "stats": { "physical_attack": 35, "attack_speed": 25 },
     "passive": "Damage scales with enemy HP."
   },
@@ -108,6 +121,7 @@
     "name": "Malefic Roar",
     "category": "Attack",
     "price": 2060,
+    "level": "advance",
     "stats": { "physical_attack": 60, "physical_penetration": 35 },
     "passive": "Armor penetration."
   },
@@ -116,6 +130,7 @@
     "name": "Twilight Armor",
     "category": "Defense",
     "price": 2300,
+    "level": "advance",
     "stats": { "physical_defense": 90, "hp": 500 },
     "passive": "Reduces basic attack damage received."
   },
@@ -124,6 +139,7 @@
     "name": "Radiant Armor",
     "category": "Defense",
     "price": 2050,
+    "level": "advance",
     "stats": { "magic_defense": 50, "hp": 800 },
     "passive": "Reduces magic damage taken over time."
   },
@@ -132,6 +148,7 @@
     "name": "Antique Cuirass",
     "category": "Defense",
     "price": 1760,
+    "level": "sparepart",
     "stats": { "physical_defense": 50, "hp": 500 },
     "passive": "Reduces enemy physical attack."
   },
@@ -140,6 +157,7 @@
     "name": "Athena Shield",
     "category": "Defense",
     "price": 2050,
+    "level": "advance",
     "stats": { "magic_defense": 70, "hp": 600 },
     "passive": "Magic shield regeneration."
   },
@@ -148,6 +166,7 @@
     "name": "Cursed Helmet",
     "category": "Defense",
     "price": 2050,
+    "level": "advance",
     "stats": { "magic_defense": 90, "hp": 800 },
     "passive": "Deals burn damage nearby enemies."
   },
@@ -156,6 +175,7 @@
     "name": "Oracle",
     "category": "Defense",
     "price": 1970,
+    "level": "advance",
     "stats": { "magic_defense": 65, "hp": 1000 },
     "passive": "Boosts regen and shield effects."
   },
@@ -164,6 +184,7 @@
     "name": "Blade Armor",
     "category": "Defense",
     "price": 1970,
+    "level": "advance",
     "stats": { "physical_defense": 90 },
     "passive": "Reflect basic attack damage."
   },
@@ -172,6 +193,7 @@
     "name": "Thunder Belt",
     "category": "Defense",
     "price": 2290,
+    "level": "advance",
     "stats": { "physical_defense": 40, "hp": 800 },
     "passive": "Next basic attack deals slow & true damage."
   },
@@ -180,15 +202,16 @@
     "name": "Immortality",
     "category": "Defense",
     "price": 2120,
+    "level": "advance",
     "stats": { "magic_defense": 40, "physical_defense": 40, "hp": 800 },
     "passive": "Revives hero with shield on death."
   },
- 
   {
     "id": "wishing_lantern",
     "name": "Wishing Lantern",
     "category": "Magic",
     "price": 2080,
+    "level": "advance",
     "stats": { "magic_power": 70, "cooldown_reduction": 10 },
     "passive": "Bonus magic damage after dealing X damage."
   },
@@ -197,6 +220,7 @@
     "name": "Genius Wand",
     "category": "Magic",
     "price": 2050,
+    "level": "advance",
     "stats": { "magic_power": 75, "magic_penetration": 10 },
     "passive": "Reduces enemy magic defense on hit."
   },
@@ -205,6 +229,7 @@
     "name": "Blood Wings",
     "category": "Magic",
     "price": 3100,
+    "level": "advance",
     "stats": { "magic_power": 175, "hp": 500 },
     "passive": "Shield based on magic power."
   },
@@ -213,6 +238,7 @@
     "name": "Lightning Truncheon",
     "category": "Magic",
     "price": 2250,
+    "level": "advance",
     "stats": { "magic_power": 75, "mana": 300, "cooldown_reduction": 10 },
     "passive": "Extra magic damage based on mana."
   },
@@ -221,6 +247,7 @@
     "name": "Clock of Destiny",
     "category": "Magic",
     "price": 2100,
+    "level": "advance",
     "stats": { "magic_power": 60, "hp": 615, "mana": 600 },
     "passive": "Stacks HP and magic power over time."
   },
@@ -229,6 +256,7 @@
     "name": "Calamity Reaper",
     "category": "Magic",
     "price": 2100,
+    "level": "advance",
     "stats": { "magic_power": 70, "mana": 100, "cooldown_reduction": 10 },
     "passive": "Next basic attack after skill deals bonus true damage."
   },
@@ -236,7 +264,8 @@
     "id": "ice_queen_wand",
     "name": "Ice Queen Wand",
     "category": "Magic",
-    "price": 2120,  
+    "price": 2120,
+    "level": "advance",
     "stats": { "magic_power": 70, "slow_effect_chance": 15 },
     "passive": "Slows enemies on hit."
   },
@@ -245,6 +274,7 @@
     "name": "Fleeting Time",
     "category": "Magic",
     "price": 3000,
+    "level": "advance",
     "stats": { "magic_power": 70, "cooldown_reduction": 15 },
     "passive": "Reduces ultimate cooldown on kill/assist."
   },
@@ -253,6 +283,7 @@
     "name": "Concentrated Energy",
     "category": "Magic",
     "price": 2200,
+    "level": "advance",
     "stats": { "magic_power": 70, "magic_lifesteal": 25, "hp": 700 },
     "passive": "Restore HP on hero kill."
   },
@@ -261,6 +292,7 @@
     "name": "Holy Crystal",
     "category": "Magic",
     "price": 2150,
+    "level": "advance",
     "stats": { "magic_power": 90 },
     "passive": "Increases magic damage significantly."
   },
@@ -269,6 +301,7 @@
     "name": "Swift Boots",
     "category": "Movement",
     "price": 720,
+    "level": "scrap",
     "stats": { "movement_speed": 40, "attack_speed": 10 },
     "passive": "Boost movement & attack speed."
   },
@@ -277,34 +310,34 @@
     "name": "Rapid Boots",
     "category": "Movement",
     "price": 700,
+    "level": "scrap",
     "stats": { "movement_speed": 40 },
     "passive": "Faster movement only."
-  }
-,
-{
+  },
+  {
     "id": "boots",
     "name": "Boots",
     "category": "Movement",
     "price": 250,
+    "level": "scrap",
     "stats": { "movement_speed": 20 },
     "passive": "Basic Movement"
-  }
-,
-{
+  },
+  {
     "id": "warrior_boots",
     "name": "Warrior Boots",
     "category": "Movement",
     "price": 700,
-    "stats": { "movement_speed": 40 ,"physical_defense": 18 },
+    "level": "scrap",
+    "stats": { "movement_speed": 40, "physical_defense": 18 },
     "passive": "Gains Extra Physical Defense"
-  }
-,
-
+  },
   {
     "id": "divine_glaive",
     "name": "Divine Glaive",
     "category": "Magic",
     "price": 2170,
+    "level": "advance",
     "stats": { "magic_power": 65, "magic_penetration": 35 },
     "passive": "Increases magic penetration."
   },
@@ -313,6 +346,7 @@
     "name": "Corrosion Scythe",
     "category": "Attack",
     "price": 2050,
+    "level": "advance",
     "stats": { "physical_attack": 50, "attack_speed": 25, "movement_speed": 5 },
     "passive": "Lowers enemy movement and attack speed."
   },
@@ -321,6 +355,7 @@
     "name": "Glowing Wand",
     "category": "Magic",
     "price": 2070,
+    "level": "advance",
     "stats": { "magic_power": 65, "movement_speed": 5 },
     "passive": "Burns enemies over time."
   },
@@ -329,6 +364,7 @@
     "name": "Bloodlust Axe",
     "category": "Attack",
     "price": 2090,
+    "level": "advance",
     "stats": { "physical_attack": 70, "cooldown_reduction": 10, "spell_vamp": 20 },
     "passive": "Restores HP on skill damage."
   },
@@ -337,6 +373,7 @@
     "name": "Golden Staff",
     "category": "Attack",
     "price": 2280,
+    "level": "advance",
     "stats": { "physical_attack": 65, "attack_speed": 15 },
     "passive": "Increases attack speed after using skill."
   },
@@ -345,6 +382,7 @@
     "name": "Queen's Wings",
     "category": "Defense",
     "price": 2080,
+    "level": "advance",
     "stats": { "hp": 600, "physical_defense": 50 },
     "passive": "Reduces damage when low HP."
   },
@@ -353,6 +391,7 @@
     "name": "Wind of Nature",
     "category": "Attack",
     "price": 1910,
+    "level": "advance",
     "stats": { "attack_speed": 25, "lifesteal": 25 },
     "passive": "Grants physical immunity briefly."
   },
@@ -361,6 +400,7 @@
     "name": "Dominance Ice",
     "category": "Defense",
     "price": 2010,
+    "level": "advance",
     "stats": { "physical_defense": 70, "hp": 300 },
     "passive": "Reduces enemy HP regen and shield."
   },
@@ -369,6 +409,7 @@
     "name": "Guardian Helmet",
     "category": "Defense",
     "price": 1980,
+    "level": "advance",
     "stats": { "hp": 1200, "physical_defense": 50, "magic_defense": 50 },
     "passive": "Regenerates HP out of combat."
   },
@@ -377,6 +418,7 @@
     "name": "Chastise Pauldron",
     "category": "Defense",
     "price": 1890,
+    "level": "advance",
     "stats": { "physical_defense": 80, "hp": 400 },
     "passive": "Reduces basic attack damage when attacked."
   },
@@ -385,6 +427,7 @@
     "name": "Brute Force Breastplate",
     "category": "Defense",
     "price": 2060,
+    "level": "advance",
     "stats": { "physical_defense": 70, "magic_defense": 70, "movement_speed": 5 },
     "passive": "Increases movement and defenses after moving or attacking."
   },
@@ -393,6 +436,7 @@
     "name": "Winter Crown",
     "category": "Magic",
     "price": 2050,
+    "level": "advance",
     "stats": { "magic_power": 70, "magic_penetration": 15 },
     "passive": "Slows enemies hit by skills."
   },
@@ -401,6 +445,7 @@
     "name": "Sky Piercer",
     "category": "Attack",
     "price": 2010,
+    "level": "advance",
     "stats": { "physical_attack": 60, "movement_speed": 15 },
     "passive": "Bonus damage vs low HP targets."
   },
@@ -409,6 +454,7 @@
     "name": "Arcane Boots",
     "category": "Movement",
     "price": 690,
+    "level": "scrap",
     "stats": { "movement_speed": 40, "magic_penetration": 15 },
     "passive": "Increases magic penetration."
   },
@@ -417,6 +463,7 @@
     "name": "Tough Boots",
     "category": "Movement",
     "price": 720,
+    "level": "scrap",
     "stats": { "movement_speed": 40 },
     "passive": "Reduces Crowd Control duration."
   },
@@ -425,6 +472,7 @@
     "name": "Raptor Machete",
     "category": "Jungle",
     "price": 550,
+    "level": "scrap",
     "stats": { "physical_attack": 18, "cooldown_reduction": 5 },
     "passive": "Increases damage vs jungle monsters."
   },
@@ -433,6 +481,7 @@
     "name": "Beast Killer",
     "category": "Jungle",
     "price": 600,
+    "level": "scrap",
     "stats": { "physical_attack": 20, "hp": 150 },
     "passive": "Increases damage vs buff monsters."
   },
@@ -441,127 +490,143 @@
     "name": "Roaming Sigil",
     "category": "Roaming",
     "price": 800,
+    "level": "scrap",
     "stats": { "movement_speed": 30, "hp": 200 },
     "passive": "Grants bonus regen to nearby allies."
-  },{
-  "id": "great_dragon_spear",
-  "name": "Great Dragon Spear",
-  "category": "Attack",
-  "price": 2150,
-  "stats": { "physical_attack": 65, "attack_speed": 25, "movement_speed": 5 },
-  "passive": "Bonus damage and slow after ability hits."
-},
-{
-  "id": "expert_gloves",
-  "name": "Expert Gloves",
-  "category": "Attack",
-  "price": 555,
-  "stats": { "attack_speed": 15 },
-  "passive": "Increases crit chance after basic attack."
-},
-{
-  "id": "shadow_twindblades",
-  "name": "Shadow Twinblades",
-  "category": "Attack",
-  "price": 2200,
-  "stats": { "physical_attack": 60, "attack_speed": 10, "crit_chance": 5 },
-  "passive": "Summons shadow blades during combat."
-}
-,{
-  "id": "enchanted_talisman",
-  "name": "Enchanted Talisman",
-  "category": "Magic",
-  "price": 1980,
-  "stats": { "magic_power": 50, "cooldown_reduction": 20 },
-  "passive": "Skill casts accelerate mana regen."
-},
-{
-  "id": "magic_shoes",
-  "name": "Magic Shoes",
-  "category": "Movement",
-  "price": 710,
-  "stats": { "movement_speed": 40, "cooldown_reduction": 10 },
-  "passive": "Reduces skill cooldown."
-},
-{
-  "id": "demon_shoes",
-  "name": "Demon Shoes",
-  "category": "Movement",
-  "price": 720,
-  "stats": { "movement_speed": 40, "mana_regen": 8 },
-  "passive": "Restores mana on kill/assist."
-},
-{
-  "id": "feather_of_heaven",
-  "name": "Feather of Heaven",
-  "category": "Magic",
-  "price": 1980,
-  "stats": { "magic_power": 55, "attack_speed": 30 },
-  "passive": "Basic attacks deal extra magic damage."
-},
-{
-  "id": "necklace_of_durance",
-  "name": "Necklace of Durance",
-  "category": "Magic",
-  "price": 2050,
-  "stats": { "magic_power": 65, "cooldown_reduction": 10 },
-  "passive": "Reduces healing effects on hit."
-},
-{
-  "id": "pandoras_box",
-  "name": "Pandora's Box",
-  "category": "Magic",
-  "price": 2150,
-  "stats": { "magic_power": 70, "movement_speed": 5 },
-  "passive": "Chance to inflict silence/debuff on enemy."
-}
-,{
-  "id": "flame_retribution",
-  "name": "Flame Retribution",
-  "category": "Jungle",
-  "price": 700,
-  "stats": { "physical_attack": 20, "lifesteal": 10 },
-  "passive": "Burn damage to jungle monsters."
-},
-{
-  "id": "ice_retribution",
-  "name": "Ice Retribution",
-  "category": "Jungle",
-  "price": 700,
-  "stats": { "physical_attack": 20, "slow_effect": 15 },
-  "passive": "Slows monster/jungle targets."
-},
-{
-  "id": "bloody_retribution",
-  "name": "Bloody Retribution",
-  "category": "Jungle",
-  "price": 700,
-  "stats": { "physical_attack": 22, "hp": 150 },
-  "passive": "Lifesteal on jungle targets."
-}
-,{
-  "id": "active - conceal",
-  "name": "Conceal",
-  "category": "Roaming",
-  "price": 600,
-  "stats": { "movement_speed": 25 },
-  "passive": "After leaving combat, go invisible for a short time."
-},
-{
-  "id": "passive - encourage",
-  "name": "Encourage",
-  "category": "Roaming",
-  "price": 700,
-  "stats": { "hp": 150, "movement_speed": 20 },
-  "passive": "Nearby allies get extra regen."
-},
-{
-  "id": "passive - favor",
-  "name": "Favor",
-  "category": "Roaming",
-  "price": 700,
-  "stats": { "hp": 200 },
-  "passive": "Boost ally HP regen when nearby."
-}
-
+  },
+  {
+    "id": "great_dragon_spear",
+    "name": "Great Dragon Spear",
+    "category": "Attack",
+    "price": 2150,
+    "level": "advance",
+    "stats": { "physical_attack": 65, "attack_speed": 25, "movement_speed": 5 },
+    "passive": "Bonus damage and slow after ability hits."
+  },
+  {
+    "id": "expert_gloves",
+    "name": "Expert Gloves",
+    "category": "Attack",
+    "price": 555,
+    "level": "scrap",
+    "stats": { "attack_speed": 15 },
+    "passive": "Increases crit chance after basic attack."
+  },
+  {
+    "id": "shadow_twindblades",
+    "name": "Shadow Twinblades",
+    "category": "Attack",
+    "price": 2200,
+    "level": "advance",
+    "stats": { "physical_attack": 60, "attack_speed": 10, "crit_chance": 5 },
+    "passive": "Summons shadow blades during combat."
+  },
+  {
+    "id": "enchanted_talisman",
+    "name": "Enchanted Talisman",
+    "category": "Magic",
+    "price": 1980,
+    "level": "advance",
+    "stats": { "magic_power": 50, "cooldown_reduction": 20 },
+    "passive": "Skill casts accelerate mana regen."
+  },
+  {
+    "id": "magic_shoes",
+    "name": "Magic Shoes",
+    "category": "Movement",
+    "price": 710,
+    "level": "scrap",
+    "stats": { "movement_speed": 40, "cooldown_reduction": 10 },
+    "passive": "Reduces skill cooldown."
+  },
+  {
+    "id": "demon_shoes",
+    "name": "Demon Shoes",
+    "category": "Movement",
+    "price": 720,
+    "level": "scrap",
+    "stats": { "movement_speed": 40, "mana_regen": 8 },
+    "passive": "Restores mana on kill/assist."
+  },
+  {
+    "id": "feather_of_heaven",
+    "name": "Feather of Heaven",
+    "category": "Magic",
+    "price": 1980,
+    "level": "advance",
+    "stats": { "magic_power": 55, "attack_speed": 30 },
+    "passive": "Basic attacks deal extra magic damage."
+  },
+  {
+    "id": "necklace_of_durance",
+    "name": "Necklace of Durance",
+    "category": "Magic",
+    "price": 2050,
+    "level": "advance",
+    "stats": { "magic_power": 65, "cooldown_reduction": 10 },
+    "passive": "Reduces healing effects on hit."
+  },
+  {
+    "id": "pandoras_box",
+    "name": "Pandora's Box",
+    "category": "Magic",
+    "price": 2150,
+    "level": "advance",
+    "stats": { "magic_power": 70, "movement_speed": 5 },
+    "passive": "Chance to inflict silence/debuff on enemy."
+  },
+  {
+    "id": "flame_retribution",
+    "name": "Flame Retribution",
+    "category": "Jungle",
+    "price": 700,
+    "level": "scrap",
+    "stats": { "physical_attack": 20, "lifesteal": 10 },
+    "passive": "Burn damage to jungle monsters."
+  },
+  {
+    "id": "ice_retribution",
+    "name": "Ice Retribution",
+    "category": "Jungle",
+    "price": 700,
+    "level": "scrap",
+    "stats": { "physical_attack": 20, "slow_effect": 15 },
+    "passive": "Slows monster/jungle targets."
+  },
+  {
+    "id": "bloody_retribution",
+    "name": "Bloody Retribution",
+    "category": "Jungle",
+    "price": 700,
+    "level": "scrap",
+    "stats": { "physical_attack": 22, "hp": 150 },
+    "passive": "Lifesteal on jungle targets."
+  },
+  {
+    "id": "active - conceal",
+    "name": "Conceal",
+    "category": "Roaming",
+    "price": 600,
+    "level": "scrap",
+    "stats": { "movement_speed": 25 },
+    "passive": "After leaving combat, go invisible for a short time."
+  },
+  {
+    "id": "passive - encourage",
+    "name": "Encourage",
+    "category": "Roaming",
+    "price": 700,
+    "level": "scrap",
+    "stats": { "hp": 150, "movement_speed": 20 },
+    "passive": "Nearby allies get extra regen."
+  },
+  {
+    "id": "passive - favor",
+    "name": "Favor",
+    "category": "Roaming",
+    "price": 700,
+    "level": "scrap",
+    "stats": { "hp": 200 },
+    "passive": "Boost ally HP regen when nearby."
+  }
 ]

@@ -1,28 +1,40 @@
-import express from "express";
-import cors from "cors";
-import dotenv from "dotenv";
-
-import { akaiHandler } from "./api/akai.js";
-import { helloHandler } from "./api/test.js";
-import { chatHandler } from "./api/chat.js";
+import express from 'express';
+import fetch from 'node-fetch';
+import dotenv from 'dotenv';
+import cors from 'cors';
 
 
-dotenv.config();
+dotenv.config(); // loads HF_API_KEY from .env
 
 const app = express();
-app.use(cors());
 app.use(express.json());
+app.use(cors()); // allow all origins for testing
 
+app.post('/chat', async (req, res) => {
+  const { message } = req.body;
 
+  try {
+  const hfResponse = await fetch(
+  'https://api-inference.huggingface.co/models/microsoft/DialoGPT-small',
+  {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${process.env.HF_API_KEY}`,
+      'Content-Type': 'application/json'
+    },
+    body: JSON.stringify({ inputs: message })
+  }
+);
 
-// HEALTH
-app.get("/", helloHandler);
+    const data = await hfResponse.json();
+    const reply = data[0]?.generated_text || "I didn't understand that.";
 
-// APIs
-app.post("/api/akai", akaiHandler);
-
-app.post("/api/chat", chatHandler);
-
-app.listen(3001, () => {
-  console.log("AI server running on http://localhost:3001");
+    res.json({ reply });
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ reply: "Something went wrong" });
+  }
 });
+
+const PORT = 3000;
+app.listen(PORT, () => console.log(`Test server running on http://localhost:${PORT}`));

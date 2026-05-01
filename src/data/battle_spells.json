@@ -1,0 +1,266 @@
+[
+  {
+    "id": "execute",
+    "name": "Execute",
+    "filename": "execute.webp",
+    "type": "damage",
+    "cooldown": 90,
+    "unlockLevel": 1,
+    "effects": {
+      "damage": {
+        "type": "true",
+        "base": 100,
+        "perLevel": 10,
+        "missingHpRatio": 0.13,
+        "ignoresShield": true
+      },
+      "onKill": {
+        "cooldownReduction": 0.4
+      }
+    }
+  },
+  {
+    "id": "retribution",
+    "name": "Retribution",
+    "filename": "retribution.webp",
+    "type": "jungle",
+    "cooldown": 35,
+    "unlockLevel": 3,
+    "effects": {
+      "damage": {
+        "type": "true",
+        "base": 520,
+        "perLevel": 80,
+        "target": "creep"
+      }
+    },
+    "upgrades": ["ice_retribution", "flame_retribution", "bloody_retribution"]
+  },
+  {
+    "id": "ice_retribution",
+    "name": "Ice Retribution",
+    "filename": "ice_retribution.webp",
+    "type": "jungle",
+    "cooldown": 35,
+    "unlockLevel": 3,
+    "effects": {
+      "damage": {
+        "type": "true",
+        "base": 520,
+        "perLevel": 80
+      },
+      "debuff": {
+        "slow": 0.7,
+        "moveSpeedSteal": 0.2,
+        "duration": 3
+      }
+    }
+  },
+  {
+    "id": "flame_retribution",
+    "name": "Flame Retribution",
+    "filename": "flame_retribution.webp",
+    "type": "jungle",
+    "cooldown": 35,
+    "unlockLevel": 3,
+    "effects": {
+      "damage": {
+        "type": "true",
+        "base": 520,
+        "perLevel": 80
+      },
+      "dot": {
+        "damage": 80,
+        "duration": 3
+      }
+    }
+  },
+  {
+    "id": "bloody_retribution",
+    "name": "Bloody Retribution",
+    "filename": "bloody_retribution.webp",
+    "type": "jungle",
+    "cooldown": 35,
+    "unlockLevel": 3,
+    "effects": {
+      "damage": {
+        "type": "true",
+        "base": 520,
+        "perLevel": 80
+      },
+      "lifesteal": {
+        "ratio": 0.12,
+        "duration": 3
+      }
+    }
+  },
+  {
+    "id": "flicker",
+    "name": "Flicker",
+    "filename": "flicker.webp",
+    "type": "mobility",
+    "cooldown": 120,
+    "unlockLevel": 1,
+    "effects": {
+      "blink": {
+        "range": 3.8
+      },
+      "buff": {
+        "hybridDefense": {
+          "base": 6,
+          "perLevel": 1,
+          "duration": 1
+        }
+      }
+    }
+  },
+  {
+    "id": "aegis",
+    "name": "Aegis",
+    "filename": "aegis.webp",
+    "type": "defense",
+    "cooldown": 90,
+    "unlockLevel": 1,
+    "effects": {
+      "shield": {
+        "self": {
+          "base": 750,
+          "perLevel": 50,
+          "duration": 5
+        }
+      }
+    }
+  },
+  {
+    "id": "inspire",
+    "name": "Inspire",
+    "filename": "inspire.webp",
+    "type": "buff",
+    "cooldown": 75,
+    "unlockLevel": 1,
+    "effects": {
+      "buff": {
+        "attackSpeedMultiplier": 1.5,
+        "ignoreDefense": {
+          "base": 8,
+          "perLevel": 1
+        },
+        "healOnHit": {
+          "base": 60,
+          "physicalRatio": 0.15,
+          "magicRatio": 0.1
+        },
+        "maxHits": 6,
+        "duration": 5
+      }
+    }
+  },
+  {
+    "id": "petrify",
+    "name": "Petrify",
+    "filename": "petrify.webp",
+    "type": "control",
+    "cooldown": 90,
+    "unlockLevel": 1,
+    "effects": {
+      "damage": {
+        "type": "magic",
+        "base": 100,
+        "perLevel": 15
+      },
+      "control": {
+        "stun": 0.8,
+        "slow": 0.5,
+        "duration": 0.8
+      }
+    }
+  },
+  {
+    "id": "purify",
+    "name": "Purify",
+    "filename": "purify.webp",
+    "type": "defense",
+    "cooldown": 90,
+    "unlockLevel": 1,
+    "effects": {
+      "cleanse": true,
+      "buff": {
+        "ccImmunity": 1.2,
+        "moveSpeed": 0.15
+      }
+    }
+  },
+  {
+  "id": "sprint",
+  "name": "Sprint",
+  "filename": "sprint.webp",
+  "type": "mobility",
+  "cooldown": 100,
+  "unlockLevel": 1,
+  "effects": {
+    "buff": {
+      "moveSpeed": 0.5,
+      "slowImmunity": true,
+      "duration": 6,
+      "decay": false
+    }
+  }
+},
+{
+  "id": "arrival",
+  "name": "Arrival",
+  "filename": "arrival.webp",
+  "type": "mobility",
+  "cooldown": 75,
+  "unlockLevel": 1,
+  "effects": {
+    "teleport": {
+      "targets": ["turret", "minion", "base"],
+      "channelTime": 3,
+      "buff": {
+        "moveSpeed": 0.6,
+        "nextBasicAttack": {
+          "extraTrueDamage": 100,
+          "perLevel": 10,
+          "slow": 0.45
+        }
+      }
+    }
+  }
+},
+{
+  "id": "revitalize",
+  "name": "Revitalize",
+  "filename": "revitalize.webp",
+  "type": "defense",
+  "cooldown": 75,
+  "unlockLevel": 1,
+  "effects": {
+    "aoe": {
+      "radius": 2.5,
+      "duration": 5,
+      "healPerSecond": {
+        "maxHpRatio": 0.025
+      },
+      "buff": {
+        "shieldAndHpRegenBoost": 0.25
+      }
+    }
+  }
+},
+  {
+    "id": "vengeance",
+    "name": "Vengeance",
+    "filename": "vengeance.webp",
+    "type": "defense",
+    "cooldown": 75,
+    "unlockLevel": 1,
+    "effects": {
+      "buff": {
+        "damageReduction": 0.35,
+        "reflectDamageRatio": 0.4,
+        "duration": 3
+      }
+    }
+  }
+]

@@ -1,26 +1,36 @@
 <template>
   <div class="sim-root">
-   <button class="title-btn" @click="nextBuild">
-  {{ currentBuildLabel }}
+    <div>
+  <button class="title-btn" @click="nextBuild">
+  {{ currentBuildLabel }}  | <PhCoins /> {{ totalPrice.toLocaleString() }}
 </button>
 
 
+<div class="current-build-row" v-if="buildItems.length">
+ <ItemCircle
+  v-for="(filename, i) in buildItems"
+  :key="i"
+  :filename="filename"
+  :resolveImage="resolveImage"
+  :getItemInfo="getItemInfo"
+  :placeholderIcon="PhBackpack"
+  size="xsm"
+  @mouseenter="showFloatingTooltip"
+  @mouseleave="hideFloatingTooltip"
+/>
 
-<!-- 🔽 DRAW CURRENT BUILD -->
-<div class="current-build-row" v-if="currentBuild">
-  <div
-    v-for="(item, i) in currentBuild.slice(0, 7)"
-    :key="i"
-    class="build-slot"
-  >
-    <img
-      v-if="item"
-      :src="resolveImage(item)"
-      class="slot-img"
-    />
-    <div v-else class="slot-empty">—</div>
-  </div>
 </div>
+
+    </div>
+
+    <!-- BATTLE SPELL DURATION BAR -->
+    <div class="spell-duration-bar" :class="{ visible: spellDurationActive }">
+      <div class="spell-duration-label">{{ activeSpellName }}</div>
+      <div
+        class="spell-duration-fill"
+        :style="{ transform: `scaleX(${spellDurationProgress})` }"
+      ></div>
+    </div>
 
     <div class="combo-bar" :class="{ visible: tapCount > 0 }">
       <div
@@ -53,31 +63,23 @@
           <Icon :icon="skill.icon" width="28" height="28" />
         </div>
 
-      <!-- LEVEL RING -->
- <svg
-  class="skill-ring"
-  viewBox="0 0 36 36"
->
-  <!-- LEVEL SEGMENTS -->
-  <template v-for="i in maxSkillLevel(skill)" :key="'lvl-' + i">
-    <path
-      :d="levelArcPath(i, maxSkillLevel(skill))"
-      :class="[
-        'level-segment',
-        i <= skill.level ? 'filled' : 'empty'
-      ]"
-    />
-  </template>
+        <!-- LEVEL RING -->
+        <svg class="skill-ring" viewBox="0 0 36 36">
+          <!-- LEVEL SEGMENTS -->
+          <template v-for="i in maxSkillLevel(skill)" :key="'lvl-' + i">
+            <path
+              :d="levelArcPath(i, maxSkillLevel(skill))"
+              :class="['level-segment', i <= skill.level ? 'filled' : 'empty']"
+            />
+          </template>
 
-  <!-- COOLDOWN PIE OVERLAY -->
-  <path
-    v-if="skill.cdRemaining > 0"
-    class="cooldown-pie-fill ring-mask"
-    :d="cooldownPiePath(skill)"
-  />
-</svg>
-
-
+          <!-- COOLDOWN PIE OVERLAY -->
+          <path
+            v-if="skill.cdRemaining > 0"
+            class="cooldown-pie-fill ring-mask"
+            :d="cooldownPiePath(skill)"
+          />
+        </svg>
 
         <span v-if="skill.level === 0" class="lock-text"> 🔒 </span>
 
@@ -86,6 +88,32 @@
         </span>
       </div>
     </div>
+
+     <!-- BATTLE SPELL (from build item 12) -->
+  <div class="battle-spell-wrapper battle-spell-circle" v-if="battleSpellItem">
+    <ItemCircle
+      :filename="battleSpellItem"
+      :resolveImage="resolveImage"
+      :getItemInfo="getItemInfo"
+      :placeholderIcon="PhLightning"
+      size="sm"
+      :class="{ disabled: battleSpellCd > 0 }"
+      @click="tapBattleSpell"   
+      @mouseenter="showFloatingTooltip"
+      @mouseleave="hideFloatingTooltip"
+    />
+    
+    <span v-if="battleSpellCd > 0" class="cooldown-text">
+      {{ Math.ceil(battleSpellCd) }}
+    </span>
+
+    <svg v-if="battleSpellCd > 0" class="cooldown-pie" viewBox="0 0 36 36">
+      <path
+        class="cooldown-pie-fill"
+        :d="cooldownPiePath({ cdRemaining: battleSpellCd, cooldown: activeBattleSpell?.cooldown || 1 })"
+      />
+    </svg>
+  </div>
 
     <!-- BASIC ATTACK WRAPPER -->
     <div class="basic-attack-bar">
@@ -164,30 +192,54 @@
 
 <script setup>
 import { ref, computed, watchEffect } from "vue";
-import { PhSword } from "@phosphor-icons/vue";
+import { PhSword,PhCoins,PhBackpack } from "@phosphor-icons/vue";
+
 import HeroAnimation from "./HeroAnimation.vue";
 import { Icon } from "@iconify/vue";
 
 import { PhLightning, PhFire, PhStar } from "@phosphor-icons/vue";
+import ItemCircle from "./Builds/ItemCircle.vue";
 
 import { onMounted } from "vue";
 import { db } from "@/firebase";
 import { doc, getDoc } from "firebase/firestore";
 
+import battleSpells from "@/data/battle_spells.json";
+import { dispatchSpell } from "@/utils/spells/index.js";
+
+
+
+
 onMounted(async () => {
   const snap = await getDoc(doc(db, "builderArray", "main"));
   if (!snap.exists()) return;
 
-  builds.value = snap.data().items || [];
+  const raw = snap.data().items || {};
 
-  // auto-equip first build
+  // convert Firestore object map → ordered array
+  const rows = Object.keys(raw)
+    .sort((a, b) => Number(a) - Number(b))
+    .map((k) => {
+      const r = raw[k];
+      return Array.isArray(r) ? r : Object.values(r);
+    });
+
+  builds.value = rows;
+
   if (builds.value.length) {
     equipBuild(builds.value[0]);
   }
 });
 
-const builds = ref([]);         // ← rows from your DB
+const builds = ref([]);
+const equippedItems = ref([]);
+
+
 const currentBuildIndex = ref(0);
+
+const currentBuild = computed(
+  () => builds.value[currentBuildIndex.value] || null
+);
 
 const currentBuildLabel = computed(() =>
   builds.value.length
@@ -195,21 +247,87 @@ const currentBuildLabel = computed(() =>
     : "No Build Selected"
 );
 
+const battleSpellMap = Object.fromEntries(
+  battleSpells.map(s => [s.id + ".webp", s])
+);
+
+const activeBattleSpell = computed(() => {
+  if (!battleSpellItem.value) return null;
+  return battleSpellMap[normalize(battleSpellItem.value)] || null;
+});
+const battleSpellCd = ref(0);
+let battleSpellRaf = null;
+
+const spellDurationActive = ref(false);
+const spellDurationProgress = ref(0);
+const activeSpellName = ref("");
+let spellDurationRaf = null;
+
+
+// auto-import images
+const allImages = import.meta.glob("../assets/img/**/*.{png,jpg,jpeg,webp}", {
+  eager: true,
+});
+
+const resolveImage = (filename) => {
+  if (!filename) return null;
+  const entry = Object.entries(allImages).find(([key]) =>
+    key.endsWith(filename)
+  );
+  return entry ? entry[1].default : null;
+};
+
+import itemsData from "@/data/items_base.json";
+const normalize = (f) => f.toLowerCase().replace(/\s+/g, "_");
+
+const itemMap = Object.fromEntries(
+  itemsData.map((item) => [normalize(item.id) + ".webp", item])
+);
+
+const getItemInfo = (filename) => {
+  if (!filename) return null;
+  return itemMap[normalize(filename)] || null;
+};
+
+const totalPrice = computed(() => {
+  return equippedItems.value.slice(0, 6).reduce((sum, filename) => {
+    if (!filename) return sum;
+
+    const item = itemMap[normalize(filename)];
+    return sum + (item?.price || 0);
+  }, 0);
+}); 
+
+function getEquippedStats() {
+  const totals = {};
+
+  equippedItems.value.forEach((filename) => {
+    const item = itemMap[normalize(filename)];
+    if (!item || !item.stats) return;
+
+    for (const [stat, value] of Object.entries(item.stats)) {
+      totals[stat] = (totals[stat] || 0) + value;
+    }
+  });
+
+  return totals;
+}
 
 function equipBuild(row) {
-  // first 6 columns = items
-  equippedItems.value = row.slice(0, 6).filter(Boolean);
+  equippedItems.value = [...row];
 
-  // reset HP so stats refresh properly
+  const totalStats = getEquippedStats();
+  console.log("🧮 Equipped item stats:", totalStats);
+
   enemy.value.hp = enemy.value.maxHp;
   hero.value.hp = hero.value.maxHp;
 }
 
+
 function nextBuild() {
   if (!builds.value.length) return;
 
-  currentBuildIndex.value =
-    (currentBuildIndex.value + 1) % builds.value.length;
+  currentBuildIndex.value = (currentBuildIndex.value + 1) % builds.value.length;
 
   const row = builds.value[currentBuildIndex.value];
 
@@ -218,9 +336,107 @@ function nextBuild() {
   equipBuild(row);
 }
 
+const buildItems = computed(() =>
+  equippedItems.value.slice(0, 6)
+);
 
 
-const equippedItems = ref([]);
+const battleSpellItem = computed(() =>
+  equippedItems.value[12] || null // 12th = battle spell
+);
+
+let inspireTimer = null;
+function endInspireBuff() {
+  if (!battleState.value.combat.inspireActive) return;
+  
+  hero.value.attackSpeed -= battleState.value.combat.inspireAsBuff;
+  hero.value.pen -= battleState.value.combat.inspirePenBuff;
+  battleState.value.hero.attackSpeed = hero.value.attackSpeed;
+  
+  battleState.value.combat.inspireActive = false;
+  if (inspireTimer) {
+    clearTimeout(inspireTimer);
+    inspireTimer = null;
+  }
+}
+
+function processBattleSpell(spell) {
+  if (!spell) return;
+
+  dispatchSpell(spell, {
+    hero,
+    heroLevel,
+    enemy,
+    battleState,
+    battleRef,
+    applyDefense,
+    startSpellDurationBar,
+    endInspireBuff,
+    registerComboHit,
+    setInspireTimer: (t) => inspireTimer = t
+  });
+}
+
+function startSpellDurationBar(name, durationSec) {
+  if (spellDurationRaf) cancelAnimationFrame(spellDurationRaf);
+
+  activeSpellName.value = name;
+  spellDurationActive.value = true;
+  const start = performance.now();
+  const durationMs = durationSec * 1000;
+
+  function tick(now) {
+    const elapsed = now - start;
+    const remaining = Math.max(durationMs - elapsed, 0);
+
+    spellDurationProgress.value = remaining / durationMs;
+
+    if (remaining > 0) {
+      spellDurationRaf = requestAnimationFrame(tick);
+    } else {
+      spellDurationActive.value = false;
+      spellDurationRaf = null;
+    }
+  }
+
+  spellDurationRaf = requestAnimationFrame(tick);
+}
+function tapBattleSpell() {
+  console.log("🔥 Battle spell clicked");
+
+  const spell = activeBattleSpell.value;
+
+  if (!spell) {
+    console.log("❌ No spell found");
+    return;
+  }
+
+  if (battleSpellCd.value > 0) {
+    console.log("⏳ Still on cooldown:", battleSpellCd.value);
+    return;
+  }
+
+  console.log("✅ Casting spell:", spell);
+
+  processBattleSpell(spell);
+  startBattleSpellCooldown(spell.cooldown);
+}
+
+function startBattleSpellCooldown(cd) {
+  battleSpellCd.value = cd;
+  const start = performance.now();
+
+  function tick(now) {
+    const elapsed = (now - start) / 1000;
+    battleSpellCd.value = Math.max(cd - elapsed, 0);
+
+    if (battleSpellCd.value > 0) {
+      battleSpellRaf = requestAnimationFrame(tick);
+    }
+  }
+
+  battleSpellRaf = requestAnimationFrame(tick);
+}
 
 
 const battleRef = ref(null);
@@ -251,6 +467,8 @@ const SHIELD_DURATION = 4000; // ms
 
 let markTimer = null;
 const MARK_DURATION = 4000; // 4 seconds
+
+
 
 // ===============================
 // ULTIMATE DOT
@@ -322,9 +540,11 @@ const HERO_BASE = {
   mana: 500,
   manaRegen: 4,
   atk: 115,
+    magic: 0,          // 👈 you forgot this
   armor: 24,
   magicDef: 15,
   attackSpeed: 1.06,
+  moveSpeed: 	260,   // 👈 add
 };
 
 const HERO_GROWTH = {
@@ -338,38 +558,66 @@ const HERO_GROWTH = {
   attackSpeed: 0.02,
 };
 
-const hero = computed(() => {
-  const lvl = heroLevel.value - 1;
-
-  // sum item stats
+const itemTotals = computed(() => {
   const totals = {};
-  equippedItems.value.forEach(item => {
+  equippedItems.value.slice(0, 6).forEach((filename) => { // only first 6 items
+    const item = itemMap[normalize(filename)];
     if (!item?.stats) return;
     for (const [k, v] of Object.entries(item.stats)) {
       totals[k] = (totals[k] || 0) + v;
     }
   });
+  return totals;
+});
+
+const hero = computed(() => {
+  const lvl = heroLevel.value - 1;
+  const t = itemTotals.value;
 
   return {
-    maxHp: HERO_BASE.hp + HERO_GROWTH.hp * lvl + (totals.hp || 0),
-    hp: HERO_BASE.hp + HERO_GROWTH.hp * lvl + (totals.hp || 0),
+    maxHp: HERO_BASE.hp + HERO_GROWTH.hp * lvl + (t.hp || 0),
+    hp: HERO_BASE.hp + HERO_GROWTH.hp * lvl + (t.hp || 0),
 
-    atk: HERO_BASE.atk + HERO_GROWTH.atk * lvl + (totals.physical_attack || 0),
+    hpRegen:
+      HERO_BASE.hpRegen +
+      HERO_GROWTH.hpRegen * lvl +
+      (t.hp_regen || 0),
 
-    armor: HERO_BASE.armor + HERO_GROWTH.armor * lvl + (totals.physical_defense || 0),
-    magicDef: HERO_BASE.magicDef + HERO_GROWTH.magicDef * lvl + (totals.magic_defense || 0),
+    atk:
+      HERO_BASE.atk +
+      HERO_GROWTH.atk * lvl +
+      (t.physical_attack || 0),
+
+    magic: (t.magic_power || 0),
+
+    armor:
+      HERO_BASE.armor +
+      HERO_GROWTH.armor * lvl +
+      (t.physical_defense || 0),
+
+    magicDef:
+      HERO_BASE.magicDef +
+      HERO_GROWTH.magicDef * lvl +
+      (t.magic_defense || 0),
 
     attackSpeed:
-      HERO_BASE.attackSpeed + HERO_GROWTH.attackSpeed * lvl +
-      ((totals.attack_speed || 0) / 100),
+      HERO_BASE.attackSpeed +
+      HERO_GROWTH.attackSpeed * lvl +
+      (t.attack_speed || 0) / 100,
 
-    pen: 30 + (totals.physical_penetration || 0),
-    magicPen: 20 + (totals.magic_penetration || 0),
+    pen: 30 + (t.physical_penetration || 0),
+    magicPen: 20 + (t.magic_penetration || 0),
+
+    moveSpeed:
+      HERO_BASE.moveSpeed +
+      (t.movement_speed || 0),
 
     critMultiplier: 2.0,
     shield: 0,
   };
 });
+
+
 
 
 const enemy = ref({
@@ -409,6 +657,12 @@ const battleState = ref({
     // 👇 ADD THESE
     comboHits: 0,
     comboDamage: 0,
+    inspireActive: false,
+    inspireHitsLeft: 0,
+    inspireAsBuff: 0,
+    inspirePenBuff: 0,
+    vengeanceActive: false,
+    arrivalActive: false,
   },
   // 👇 ADD THESE
   ultActive: false,
@@ -458,12 +712,24 @@ watchEffect(() => {
 });
 
 watchEffect(() => {
-  battleState.value.hero.maxHp = hero.value.maxHp;
-  battleState.value.hero.hp = hero.value.maxHp;
-
-  battleState.value.enemy.armor = hero.value.armor;
-  battleState.value.enemy.magicDef = hero.value.magicDef;
+  battleState.value.hero = {
+    level: heroLevel.value,
+    hp: hero.value.hp,
+    maxHp: hero.value.maxHp,
+    atk: hero.value.atk,
+    armor: hero.value.armor,
+    magicDef: hero.value.magicDef,
+    attackSpeed: hero.value.attackSpeed,
+    pen: hero.value.pen,
+      magic: 0,            // 👈 from tablef
+      
+    hpRegen: hero.value.hpRegen,   // 👈 add this
+    magicPen: hero.value.magicPen,
+    shield: hero.value.shield,
+    moveSpeed: hero.value.moveSpeed,
+  };
 });
+
 
 /* ===============================
    STATE
@@ -505,8 +771,8 @@ function levelArcPath(index, total) {
 
   if (end <= start) return ""; // safety guard
 
-  const startRad = (start - 90) * Math.PI / 180;
-  const endRad = (end - 90) * Math.PI / 180;
+  const startRad = ((start - 90) * Math.PI) / 180;
+  const endRad = ((end - 90) * Math.PI) / 180;
 
   const x1 = cx + r * Math.cos(startRad);
   const y1 = cy + r * Math.sin(startRad);
@@ -520,8 +786,6 @@ function levelArcPath(index, total) {
     A ${r} ${r} 0 ${largeArc} 1 ${x2} ${y2}
   `;
 }
-
-
 
 function applyDefense(dmg, def) {
   return dmg * (100 / (100 + def));
@@ -728,7 +992,25 @@ async function tapBasicAttack() {
   };
 
   await delay(ACTION_DELAY);
-  const dmg = calculateBasicAttackDamage();
+  let dmg = calculateBasicAttackDamage();
+
+  // 🔥 ARRIVAL TRUE DAMAGE
+  if (battleState.value.combat.arrivalActive) {
+     dmg += 100 + (heroLevel.value * 10);
+     battleState.value.combat.arrivalActive = false; 
+  }
+
+  // 🔥 INSPIRE HEAL
+  if (battleState.value.combat.inspireActive && battleState.value.combat.inspireHitsLeft > 0) {
+     const heal = 60 + (hero.value.atk * 0.15) + (hero.value.magic * 0.1);
+     hero.value.hp = Math.min(hero.value.hp + Math.round(heal), hero.value.maxHp);
+     battleState.value.hero.hp = hero.value.hp;
+     battleState.value.combat.inspireHitsLeft--;
+
+     if (battleState.value.combat.inspireHitsLeft <= 0) {
+       endInspireBuff();
+     }
+  }
 
   battleState.value.enemy.hp = Math.max(battleState.value.enemy.hp - dmg, 0);
 
@@ -834,6 +1116,7 @@ async function tapSkill(skill) {
 
 function resetComboAndCooldowns() {
   cancelUltimate(); // 👈 ADD THIS FIRST
+  endInspireBuff();
   // 🧮 combo reset
   tapCount.value = 0;
   comboDamage.value = 0;
@@ -871,6 +1154,21 @@ function resetComboAndCooldowns() {
   skills.value.forEach((skill) => {
     skill.cdRemaining = 0;
   });
+
+  // ⛔ STOP BATTLE SPELL CD LOOP
+  if (battleSpellRaf) {
+    cancelAnimationFrame(battleSpellRaf);
+    battleSpellRaf = null;
+  }
+  battleSpellCd.value = 0;
+
+  // ⛔ STOP SPELL DURATION
+  if (spellDurationRaf) {
+    cancelAnimationFrame(spellDurationRaf);
+    spellDurationRaf = null;
+  }
+  spellDurationActive.value = false;
+  spellDurationProgress.value = 0;
 
   // ⛔ STOP ULT DOT
   if (ultTimer) {
@@ -944,6 +1242,36 @@ function cooldownPiePath(skill) {
 }
 
 
+const showFloatingTooltip = (e) => {
+  const tooltip = e.target.querySelector(".tooltip-text");
+  if (!tooltip) return;
+
+  const box = e.target.getBoundingClientRect();
+  const tW = tooltip.offsetWidth;
+  const tH = tooltip.offsetHeight;
+
+  let x = box.right + 10;
+  let y = box.top + box.height / 2 - tH / 2;
+
+  // flip left if off screen
+  if (x + tW > window.innerWidth) {
+    x = box.left - tW - 10;
+  }
+
+  // keep inside top/bottom
+  if (y < 4) y = 4;
+  if (y + tH > window.innerHeight - 4) y = window.innerHeight - tH - 4;
+
+  tooltip.style.left = `${x}px`;
+  tooltip.style.top = `${y}px`;
+  tooltip.classList.add("show");
+};
+
+const hideFloatingTooltip = (e) => {
+  const tooltip = e.target.querySelector(".tooltip-text");
+  if (tooltip) tooltip.classList.remove("show");
+};
+
 const basicAttackCooldown = computed(() => {
   return 1 / hero.value.attackSpeed;
 });
@@ -1006,7 +1334,7 @@ const finalDamage = computed(() => {
 .skill-bar {
   display: flex;
   justify-content: space-between;
-  
+
   margin: 8px 64px;
 }
 
@@ -1090,6 +1418,28 @@ const finalDamage = computed(() => {
   justify-content: center;
   margin: 12px 0;
 }
+.basic-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+}
+
+.battle-spell-wrapper {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.battle-spell-circle {
+  transform: scale(1.1);
+}
+
+.battle-spell-circle:hover {
+  transform: scale(1.2);
+}
+
 
 .skill-circle.basic {
   display: flex;
@@ -1159,6 +1509,50 @@ const finalDamage = computed(() => {
   background: linear-gradient(90deg, #ffd166, #ff5959);
   transform-origin: left;
   transition: transform 0.05s linear;
+}
+
+.spell-duration-bar {
+  position: relative;
+  height: 16px;
+  width: 100%;
+  background: rgba(255, 255, 255, 0.15);
+  border-radius: 999px;
+  overflow: hidden;
+  margin-top: 12px;
+  opacity: 0;
+  transform: translateY(-4px);
+  transition: opacity 0.15s ease, transform 0.15s ease;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.spell-duration-bar.visible {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+.spell-duration-fill {
+  position: absolute;
+  top: 0;
+  left: 0;
+  height: 100%;
+  width: 100%;
+  background: linear-gradient(90deg, #4facfe, #00f2fe);
+  transform-origin: left;
+  transition: transform 0.05s linear;
+  z-index: 1;
+}
+
+.spell-duration-label {
+  position: relative;
+  z-index: 2;
+  font-size: 10px;
+  font-weight: 800;
+  color: white;
+  text-shadow: 0 0 4px black;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
 }
 
 .lock-text {
@@ -1238,6 +1632,45 @@ const finalDamage = computed(() => {
   fill: rgba(0, 0, 0, 0.75); /* darken ring */
 }
 
+
+.title-btn {
+  display: block;
+  width: 100%;            /* 🔥 full width */
+  padding: 10px 14px;     /* bigger click area */
+  margin-bottom: 10px;
+
+  font-size: 13px;        /* 🔥 fix tiny text */
+  font-weight: 600;
+  text-align: center;
+
+  border-radius: 10px;
+  border: 1px solid #3a3a3a;
+
+  background: linear-gradient(180deg, #2b2b2b, #1a1a1a);
+  color: white;
+  cursor: pointer;
+
+  transition: transform .12s ease, box-shadow .12s ease;
+}
+
+.title-btn:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 6px 16px rgba(255, 213, 100, .35);
+}
+
+.title-btn:active {
+  transform: scale(.98);
+}
+
+.current-build-row {
+  display: flex;
+  flex-direction: row;   /* 🔥 left → right */
+  gap: 10px;             /* spacing between circles */
+  justify-content: center;
+  align-items: center;
+  flex-wrap: nowrap;     /* 🔒 prevents wrapping to next line */
+}
+
 @keyframes channelPulse {
   from {
     transform: scale(1);
@@ -1254,7 +1687,7 @@ const finalDamage = computed(() => {
 
   .skill-bar {
     margin: 8px 32px;
-    gap:24px;
+    gap: 24px;
   }
 }
 </style>
