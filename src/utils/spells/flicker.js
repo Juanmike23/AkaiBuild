@@ -1,16 +1,11 @@
 // Flicker logic
-export function handleFlicker({ fx, hero, heroLevel, battleState, battleRef }) {
+export function handleFlicker({ fx, heroLevel, battleRef, combatCtx }) {
   battleRef.value?.playDash?.();
   
   const defBuff = (fx.defenseBuff?.base || 5) + ((fx.defenseBuff?.perLevel || 1) * heroLevel.value);
-  hero.value.armor += defBuff;
-  hero.value.magicDef += defBuff;
-  battleState.value.hero.armor = hero.value.armor;
-  battleState.value.hero.magicDef = hero.value.magicDef;
-  setTimeout(() => {
-    hero.value.armor -= defBuff;
-    hero.value.magicDef -= defBuff;
-    battleState.value.hero.armor = hero.value.armor;
-    battleState.value.hero.magicDef = hero.value.magicDef;
-  }, 1000);
+  
+  if (combatCtx) {
+    // Grants extra physical and magic defense for 1 second
+    combatCtx.addBuff('flicker_def', { physicalDefense: defBuff, magicDefense: defBuff }, 1);
+  }
 }

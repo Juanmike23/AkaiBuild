@@ -37,3 +37,6 @@ __screenshots__/
 
 # Local Netlify folder
 .netlify
+
+# Secrets and Environment Variables
+.env

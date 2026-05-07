@@ -22,6 +22,7 @@
         "npm:express@^5.2.1",
         "npm:firebase@^12.6.0",
         "npm:gsap@^3.14.2",
+        "npm:netlify-cli@26",
         "npm:node-fetch@^3.3.2",
         "npm:openai@^6.10.0",
         "npm:svg-progress@^0.0.4",

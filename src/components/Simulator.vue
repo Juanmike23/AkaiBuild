@@ -153,11 +153,6 @@
         Hero Level: {{ heroLevel }}
         <input type="range" min="1" max="15" v-model="heroLevel" />
       </label>
-
-      <label v-if="activeSkill && activeSkill.type === 'physical'">
-        <input type="checkbox" v-model="critEnabled" />
-        Critical Hit
-      </label>
     </div>
 
     <!-- DAMAGE PANEL -->
@@ -200,14 +195,29 @@ import { Icon } from "@iconify/vue";
 import { PhLightning, PhFire, PhStar } from "@phosphor-icons/vue";
 import ItemCircle from "./Builds/ItemCircle.vue";
 
-import { onMounted } from "vue";
+import { onMounted, onUnmounted } from "vue";
 import { db } from "@/firebase";
 import { doc, getDoc } from "firebase/firestore";
 
 import battleSpells from "@/data/battle_spells.json";
 import { dispatchSpell } from "@/utils/spells/index.js";
+import itemPassiveMap from "@/data/items_passive.json";
+import itemsData from "@/data/items_base.json";
 
+const passiveModules = import.meta.glob([
+  "@/utils/itempassive/*.js",
+  "@/utils/items/*.js"
+], { eager: true });
 
+const passivesMap = {};
+for (const path in passiveModules) {
+  const filename = path.split('/').pop().replace('.js', '');
+  const moduleExports = passiveModules[path];
+  const fn = Object.values(moduleExports).find(e => typeof e === 'function');
+  if (fn) {
+    passivesMap[filename] = fn;
+  }
+}
 
 
 onMounted(async () => {
@@ -229,7 +239,38 @@ onMounted(async () => {
   if (builds.value.length) {
     equipBuild(builds.value[0]);
   }
+
+  globalTick = setInterval(() => {
+    if (combatCtx.value) {
+      combatCtx.value.timeSinceCombat += 1;
+      combatCtx.value.timeSinceMagicDamageTaken += 1;
+      combatCtx.value.emit('tick');
+      if (combatCtx.value.timeSinceCombat % 30 === 0 && combatCtx.value.timeSinceCombat > 0) {
+        combatCtx.value.emit('timer_30s');
+      }
+      combatCtx.value.emit('check_timers');
+    }
+    activeBuffs.value = { ...activeBuffs.value };
+    activeDebuffs.value = { ...activeDebuffs.value };
+  }, 1000);
+
+  window.addEventListener("keydown", handleKeydown);
 });
+
+onUnmounted(() => {
+  window.removeEventListener("keydown", handleKeydown);
+  if (globalTick) clearInterval(globalTick);
+});
+
+function handleKeydown(e) {
+  if (["INPUT", "TEXTAREA"].includes(e.target.tagName)) return;
+  const key = e.key.toLowerCase();
+  if (key === "l") tapBasicAttack();
+  else if (key === "i") tapSkill(skills.value.find((s) => s.id === 1));
+  else if (key === "o") tapSkill(skills.value.find((s) => s.id === 2));
+  else if (key === "p") tapSkill(skills.value.find((s) => s.id === 3));
+  else if (key === "k" && battleSpellItem.value) tapBattleSpell();
+}
 
 const builds = ref([]);
 const equippedItems = ref([]);
@@ -277,7 +318,6 @@ const resolveImage = (filename) => {
   return entry ? entry[1].default : null;
 };
 
-import itemsData from "@/data/items_base.json";
 const normalize = (f) => f.toLowerCase().replace(/\s+/g, "_");
 
 const itemMap = Object.fromEntries(
@@ -313,14 +353,193 @@ function getEquippedStats() {
   return totals;
 }
 
+const activeBuffs = ref({});
+const activeDebuffs = ref({});
+const activeStacks = ref({});
+const activeCooldowns = ref({});
+let globalTick = null;
+
+class CombatContext {
+  constructor() {
+    this.listeners = {};
+    this.timeSinceCombat = 100;
+    this.timeSinceMagicDamageTaken = 100;
+    this.state = {};
+  }
+  get stats() {
+    return { ...hero.value, extraPhysicalAttack: itemTotals.value.physical_attack || 0 };
+  }
+  get heroLevel() { return { value: heroLevel.value }; }
+
+  on(event, cb) {
+    if (!this.listeners[event]) this.listeners[event] = [];
+    this.listeners[event].push(cb);
+  }
+  emit(event, ...args) {
+    if (this.listeners[event]) {
+      this.listeners[event].forEach(cb => cb(...args));
+    }
+  }
+  addBuff(name, stats, duration = 3) {
+    activeBuffs.value = { ...activeBuffs.value, [name]: { stats, expires: duration === Infinity ? Infinity : performance.now() + duration * 1000 } };
+  }
+  removeBuff(name) {
+    const newBuffs = { ...activeBuffs.value };
+    delete newBuffs[name];
+    activeBuffs.value = newBuffs;
+  }
+  removeDebuff(name) {
+    const newDebuffs = { ...activeDebuffs.value };
+    delete newDebuffs[name];
+    activeDebuffs.value = newDebuffs;
+  }
+  addBuffStack(name, stats, duration, maxStacks) {
+    const currentCount = activeStacks.value[name] || 0;
+    const newCount = Math.min(currentCount + 1, maxStacks);
+    activeStacks.value = { ...activeStacks.value, [name]: newCount };
+    const stackedStats = Object.fromEntries(Object.entries(stats).map(([k, v]) => [k, v * newCount]));
+    this.addBuff(name, stackedStats, duration);
+  }
+  setBuff(name, stats, duration = Infinity) { this.addBuff(name, stats, duration); }
+  addDebuff(name, stats, duration = 3) {
+    activeDebuffs.value = { ...activeDebuffs.value, [name]: { stats, expires: duration === Infinity ? Infinity : performance.now() + duration * 1000 } };
+  }
+  addDebuffStack(name, stats, duration, maxStacks) {
+    const currentCount = activeStacks.value[name] || 0;
+    const newCount = Math.min(currentCount + 1, maxStacks);
+    activeStacks.value = { ...activeStacks.value, [name]: newCount };
+    const stackedStats = Object.fromEntries(Object.entries(stats).map(([k, v]) => [k, v * newCount]));
+    this.addDebuff(name, stackedStats, duration);
+  }
+  addStack(name, amount, duration, max = Infinity) {
+    activeStacks.value = { ...activeStacks.value, [name]: Math.min((activeStacks.value[name] || 0) + amount, max) };
+  }
+  getStack(name) { return activeStacks.value[name] || 0; }
+  clearStack(name) { activeStacks.value = { ...activeStacks.value, [name]: 0 }; }
+  addStat(statName, amount) { this.addBuff(`perm_${statName}`, { [statName]: amount }, Infinity); }
+  dealDamage(target, type, amount, isMainHit = false) {
+    const rounded = Math.round(amount);
+    if (target === hero.value) {
+      battleState.value.hero.hp = Math.max(0, battleState.value.hero.hp - rounded);
+    } else {
+      target.hp = Math.max(0, target.hp - rounded);
+      if (target === enemy.value) battleState.value.enemy.hp = target.hp;
+    }
+    
+    if (isMainHit) {
+      battleRef.value?.playSkill(rounded, false);
+    } else {
+      battleRef.value?.playItemProc?.(rounded, false);
+    }
+    registerComboHit(rounded, isMainHit);
+  }
+  dealAoEDamage(type, amount, radius) { this.dealDamage(enemy.value, type, amount, true); }
+  applyBurn(name, info) { this.dealDamage(enemy.value, info.damageType, enemy.value.maxHp * (info.maxHpPercent/100), true); }
+  triggerChainLightning(target, info) { this.dealDamage(target, info.type, info.base, false); }
+  startCooldown(name, duration) { activeCooldowns.value = { ...activeCooldowns.value, [name]: performance.now() + duration * 1000 }; }
+  isCooldownReady(name) { return !activeCooldowns.value[name] || performance.now() >= activeCooldowns.value[name]; }
+  resetCombatTimer() { this.timeSinceCombat = 0; }
+  distanceTo(target) { return 3; }
+  reduceUltimateCooldownPercent(percent) {
+    const ult = skills.value.find(s => s.id === 3);
+    if (ult && ult.cdRemaining > 0) ult.cdRemaining -= (ult.cooldown * percent / 100);
+  }
+  grantBonusExpAndGold() { }
+  restoreHp(amount) {
+    battleState.value.hero.hp = Math.min(hero.value.maxHp, battleState.value.hero.hp + Math.round(amount));
+  }
+  restoreMana(amount) { hero.value.mana = Math.min(HERO_BASE.mana, (hero.value.mana || 0) + Math.round(amount)); }
+  addShield(name, amount, duration) {
+    const rounded = Math.round(amount);
+    battleState.value.hero.shield += rounded;
+    if (duration !== Infinity) {
+      setTimeout(() => {
+        battleState.value.hero.shield = Math.max(0, battleState.value.hero.shield - rounded);
+      }, duration * 1000);
+    }
+  }
+  applyAura(name, stats, radius) { this.addDebuff(name, stats, 1.5); }
+}
+
+const combatCtx = ref(new CombatContext());
+
+function getPassiveIdsForItem(itemId) {
+  let rawNames = [itemId];
+  
+  if (itemPassiveMap) {
+    let foundRaw = null;
+    if (Array.isArray(itemPassiveMap)) {
+      const entry = itemPassiveMap.find(e => 
+        (e.id && normalize(e.id) === itemId) || 
+        (e.itemId && normalize(e.itemId) === itemId) ||
+        (e.name && normalize(e.name) === itemId)
+      );
+      if (entry) {
+        foundRaw = entry.passive || entry.passives || entry.passiveName || entry.passive_name;
+      }
+    } else {
+      const matchedKey = Object.keys(itemPassiveMap).find(k => normalize(k) === itemId);
+      if (matchedKey) {
+        foundRaw = itemPassiveMap[matchedKey];
+      }
+    }
+
+    if (foundRaw) {
+      if (Array.isArray(foundRaw)) {
+        rawNames = foundRaw;
+      } else if (typeof foundRaw === 'string') {
+        rawNames = foundRaw.split(',').map(s => s.trim());
+      }
+    }
+  }
+
+  const validIds = [];
+  rawNames.forEach(name => {
+    const pId = normalize(name);
+    if (passivesMap[pId]) validIds.push(pId);
+    else if (passivesMap[itemId]) validIds.push(itemId); // Fallback to item ID
+  });
+
+  return [...new Set(validIds)];
+}
+
+function reloadPassives() {
+  activeBuffs.value = {};
+  activeDebuffs.value = {};
+  activeStacks.value = {};
+  activeCooldowns.value = {};
+  combatCtx.value = new CombatContext();
+
+  equippedItems.value.forEach(filename => {
+    if (!filename) return;
+    const itemId = normalize(filename).replace('.webp', '');
+    
+    const pIds = getPassiveIdsForItem(itemId);
+    pIds.forEach(pId => {
+      const fn = passivesMap[pId];
+      if (fn) fn(combatCtx.value);
+    });
+  });
+}
+
 function equipBuild(row) {
   equippedItems.value = [...row];
 
   const totalStats = getEquippedStats();
   console.log("🧮 Equipped item stats:", totalStats);
 
+  const equippedPassives = [];
+  equippedItems.value.forEach((filename) => {
+    if (!filename) return;
+    const itemId = normalize(filename).replace(".webp", "");
+    equippedPassives.push(...getPassiveIdsForItem(itemId));
+  });
+    
+  console.log("✨ Equipped passives:", equippedPassives.join(", ") || "none");
+
   enemy.value.hp = enemy.value.maxHp;
-  hero.value.hp = hero.value.maxHp;
+  battleState.value.hero.hp = hero.value.maxHp;
+  reloadPassives();
 }
 
 
@@ -349,9 +568,9 @@ let inspireTimer = null;
 function endInspireBuff() {
   if (!battleState.value.combat.inspireActive) return;
   
-  hero.value.attackSpeed -= battleState.value.combat.inspireAsBuff;
-  hero.value.pen -= battleState.value.combat.inspirePenBuff;
-  battleState.value.hero.attackSpeed = hero.value.attackSpeed;
+  if (combatCtx.value) {
+    combatCtx.value.removeBuff('inspire');
+  }
   
   battleState.value.combat.inspireActive = false;
   if (inspireTimer) {
@@ -373,7 +592,8 @@ function processBattleSpell(spell) {
     startSpellDurationBar,
     endInspireBuff,
     registerComboHit,
-    setInspireTimer: (t) => inspireTimer = t
+    setInspireTimer: (t) => inspireTimer = t,
+    combatCtx: combatCtx.value
   });
 }
 
@@ -570,50 +790,96 @@ const itemTotals = computed(() => {
   return totals;
 });
 
+const activeBuffStats = computed(() => {
+  const totals = {};
+  const now = performance.now();
+  for (const buff of Object.values(activeBuffs.value)) {
+    if (buff.expires >= now && buff.stats) {
+      for (const [k, v] of Object.entries(buff.stats)) {
+        totals[k] = (totals[k] || 0) + v;
+      }
+    }
+  }
+  return totals;
+});
+
 const hero = computed(() => {
   const lvl = heroLevel.value - 1;
   const t = itemTotals.value;
+  const buffs = activeBuffStats.value;
+
+  let baseAtk = HERO_BASE.atk + HERO_GROWTH.atk * lvl;
+  let itemAtk = t.physical_attack || 0;
+  let buffAtk = buffs.physicalAttack || 0;
+  let atkPercent = buffs.physicalAttackPercent || 0;
+  let finalAtk = (baseAtk + itemAtk + buffAtk) * (1 + atkPercent / 100);
+
+  let baseMagic = HERO_BASE.magic || 0;
+  let itemMagic = t.magic_power || 0;
+  let buffMagic = buffs.magicPower || 0;
+  let magicPercent = buffs.magicPowerPercent || 0;
+  let finalMagic = (baseMagic + itemMagic + buffMagic) * (1 + magicPercent / 100);
+
+  let baseArmor = HERO_BASE.armor + HERO_GROWTH.armor * lvl;
+  let finalArmor = baseArmor + (t.physical_defense || 0) + (buffs.physicalDefense || 0);
+
+  let baseMagicDef = HERO_BASE.magicDef + HERO_GROWTH.magicDef * lvl;
+  let finalMagicDef = baseMagicDef + (t.magic_defense || 0) + (buffs.magicDefense || 0);
+
+  let baseAs = HERO_BASE.attackSpeed + HERO_GROWTH.attackSpeed * lvl;
+  let finalAs = baseAs + ((t.attack_speed || 0) + (buffs.attackSpeedPercent || 0)) / 100;
+
+  let finalPen = 30 + (t.physical_penetration || 0) + (buffs.physicalPenetration || 0);
+  let finalMagicPen = 20 + (t.magic_penetration || 0) + (buffs.magicPenetration || 0);
+
+  let finalCritChance = (t.crit_chance || 0) + (buffs.critChance || 0);
+  if (buffs.convertCritToAs) {
+    finalAs += finalCritChance / 100;
+    finalCritChance = 0; // Nullify ability to crit
+  }
+  let maxAs = buffs.attackSpeedCap500 ? 5.00 : 3.00;
+  finalAs = Math.min(finalAs, maxAs);
+
+  let baseHpRegen = HERO_BASE.hpRegen + HERO_GROWTH.hpRegen * lvl;
+  let finalHpRegen = baseHpRegen + (t.hp_regen || 0) + (buffs.hpRegen || 0);
+
+  let baseMs = HERO_BASE.moveSpeed;
+  let finalMs = baseMs + (t.movement_speed || 0) + (buffs.movementSpeed || 0);
+  finalMs *= (1 + (buffs.movementSpeedPercent || 0) / 100);
 
   return {
-    maxHp: HERO_BASE.hp + HERO_GROWTH.hp * lvl + (t.hp || 0),
-    hp: HERO_BASE.hp + HERO_GROWTH.hp * lvl + (t.hp || 0),
-
-    hpRegen:
-      HERO_BASE.hpRegen +
-      HERO_GROWTH.hpRegen * lvl +
-      (t.hp_regen || 0),
-
-    atk:
-      HERO_BASE.atk +
-      HERO_GROWTH.atk * lvl +
-      (t.physical_attack || 0),
-
-    magic: (t.magic_power || 0),
-
-    armor:
-      HERO_BASE.armor +
-      HERO_GROWTH.armor * lvl +
-      (t.physical_defense || 0),
-
-    magicDef:
-      HERO_BASE.magicDef +
-      HERO_GROWTH.magicDef * lvl +
-      (t.magic_defense || 0),
-
-    attackSpeed:
-      HERO_BASE.attackSpeed +
-      HERO_GROWTH.attackSpeed * lvl +
-      (t.attack_speed || 0) / 100,
-
-    pen: 30 + (t.physical_penetration || 0),
-    magicPen: 20 + (t.magic_penetration || 0),
-
-    moveSpeed:
-      HERO_BASE.moveSpeed +
-      (t.movement_speed || 0),
-
-    critMultiplier: 2.0,
-    shield: 0,
+    maxHp: HERO_BASE.hp + HERO_GROWTH.hp * lvl + (t.hp || 0) + (buffs.hp || 0),
+    hp: battleState.value?.hero?.hp || (HERO_BASE.hp + HERO_GROWTH.hp * lvl + (t.hp || 0)),
+    mana: 500 + (t.mana || 0) + (buffs.mana || 0),
+    maxMana: 500 + (t.mana || 0) + (buffs.mana || 0),
+    hpRegen: finalHpRegen,
+    baseHpRegen: baseHpRegen,
+    bonusHpRegen: finalHpRegen - baseHpRegen,
+    atk: finalAtk,
+    baseAtk: baseAtk,
+    bonusAtk: finalAtk - baseAtk,
+    magic: finalMagic,
+    baseMagic: baseMagic,
+    bonusMagic: finalMagic - baseMagic,
+    armor: finalArmor,
+    baseArmor: baseArmor,
+    bonusArmor: finalArmor - baseArmor,
+    magicDef: finalMagicDef,
+    baseMagicDef: baseMagicDef,
+    bonusMagicDef: finalMagicDef - baseMagicDef,
+    attackSpeed: finalAs,
+    baseAs: baseAs,
+    bonusAs: finalAs - baseAs,
+    pen: finalPen,
+    magicPen: finalMagicPen,
+    moveSpeed: finalMs,
+    baseMs: baseMs,
+    bonusMs: finalMs - baseMs,
+    critMultiplier: 2.0 + (buffs.critDamage || 0) / 100,
+    critChance: finalCritChance,
+    shield: battleState.value?.hero?.shield || 0,
+    get currentHp() { return this.hp; },
+    get hpPercent() { return (this.hp / this.maxHp) * 100; },
   };
 });
 
@@ -626,6 +892,37 @@ const enemy = ref({
   armor: 120,
   magicDef: 90,
   marked: false, // 👈 ADD
+  isMonster: false,
+  isMinion: false,
+  get currentHp() { return this.hp; },
+  get hpPercent() { return (this.hp / this.maxHp) * 100; },
+  addDebuff(name, stats, duration) { if (combatCtx.value) combatCtx.value.addDebuff(name, stats, duration); },
+  addDebuffStack(name, stats, duration, maxStacks) { if (combatCtx.value) combatCtx.value.addDebuffStack(name, stats, duration, maxStacks); },
+  applyBurn(name, info) { if (combatCtx.value) combatCtx.value.applyBurn(name, info); }
+});
+
+const enemyStats = computed(() => {
+  const debuffs = {};
+  const now = performance.now();
+  for (const d of Object.values(activeDebuffs.value)) {
+    if (d.expires >= now && d.stats) {
+      for (const [k, v] of Object.entries(d.stats)) {
+        debuffs[k] = (debuffs[k] || 0) + v;
+      }
+    }
+  }
+
+  let finalArmor = enemy.value.armor + (debuffs.physicalDefense || 0);
+  finalArmor *= (1 + (debuffs.physicalDefensePercent || 0) / 100);
+
+  let finalMagicDef = enemy.value.magicDef + (debuffs.magicDefense || 0);
+  finalMagicDef *= (1 + (debuffs.magicDefensePercent || 0) / 100);
+
+  return {
+    ...enemy.value,
+    armor: finalArmor,
+    magicDef: finalMagicDef
+  };
 });
 
 const basicAttack = ref({
@@ -639,13 +936,13 @@ const basicAttack = ref({
 
 const battleState = ref({
   hero: {
-    hp: hero.value.hp,
-    maxHp: hero.value.maxHp,
-    level: heroLevel.value,
+    hp: 2669,
+    maxHp: 2669,
+    level: 1,
   },
   enemy: {
-    hp: enemy.value.hp,
-    maxHp: enemy.value.maxHp,
+    hp: 2400,
+    maxHp: 2400,
     marked: false, // 👈 REQUIRED
   },
   combat: {
@@ -717,16 +1014,29 @@ watchEffect(() => {
     hp: hero.value.hp,
     maxHp: hero.value.maxHp,
     atk: hero.value.atk,
+    baseAtk: hero.value.baseAtk,
+    bonusAtk: hero.value.bonusAtk,
     armor: hero.value.armor,
+    baseArmor: hero.value.baseArmor,
+    bonusArmor: hero.value.bonusArmor,
     magicDef: hero.value.magicDef,
+    baseMagicDef: hero.value.baseMagicDef,
+    bonusMagicDef: hero.value.bonusMagicDef,
     attackSpeed: hero.value.attackSpeed,
+    baseAs: hero.value.baseAs,
+    bonusAs: hero.value.bonusAs,
     pen: hero.value.pen,
-      magic: 0,            // 👈 from tablef
-      
-    hpRegen: hero.value.hpRegen,   // 👈 add this
+    magic: hero.value.magic,
+    baseMagic: hero.value.baseMagic,
+    bonusMagic: hero.value.bonusMagic,
+    hpRegen: hero.value.hpRegen,
+    baseHpRegen: hero.value.baseHpRegen,
+    bonusHpRegen: hero.value.bonusHpRegen,
     magicPen: hero.value.magicPen,
     shield: hero.value.shield,
     moveSpeed: hero.value.moveSpeed,
+    baseMs: hero.value.baseMs,
+    bonusMs: hero.value.bonusMs,
   };
 });
 
@@ -736,7 +1046,6 @@ watchEffect(() => {
 ================================ */
 const activeSkill = ref(null);
 const skillLevel = ref(1);
-const critEnabled = ref(false);
 const ACTION_DELAY = 100; // ms (0.5s)
 function delay(ms) {
   return new Promise((resolve) => setTimeout(resolve, ms));
@@ -794,18 +1103,11 @@ function applyAkaiShield() {
   const shieldValue =
     AKAI_SHIELD_FLAT + hero.value.maxHp * AKAI_SHIELD_HP_RATIO;
 
-  hero.value.shield += Math.round(shieldValue);
-
-  // ✅ SYNC TO BATTLE STATE (THIS WAS MISSING)
-  battleState.value.hero.shield = hero.value.shield;
-
   const applied = Math.round(shieldValue);
+  battleState.value.hero.shield += applied;
 
   setTimeout(() => {
-    hero.value.shield = Math.max(hero.value.shield - applied, 0);
-
-    // ✅ SYNC AGAIN WHEN EXPIRES
-    battleState.value.hero.shield = hero.value.shield;
+    battleState.value.hero.shield = Math.max(battleState.value.hero.shield - applied, 0);
   }, SHIELD_DURATION);
 }
 
@@ -914,14 +1216,16 @@ function applyMark() {
   }, MARK_DURATION);
 }
 
-function registerComboHit(damage) {
+function registerComboHit(damage, isMainHit = true) {
   const now = performance.now();
 
   if (tapCount.value > 0 && now - lastHitTime.value > COMBO_WINDOW) {
     resetComboAndCooldowns();
   }
 
-  tapCount.value++;
+  if (isMainHit) {
+    tapCount.value++;
+  }
   comboDamage.value += Math.round(damage);
   lastHitTime.value = now;
 
@@ -937,7 +1241,7 @@ function registerComboHit(damage) {
   }, COMBO_WINDOW);
 }
 
-function calculateSingleDamage(skill) {
+function calculateSingleDamage(skill, isCrit = false) {
   let raw = baseDamage.value;
 
   if (skill.type === "physical") {
@@ -953,7 +1257,7 @@ function calculateSingleDamage(skill) {
   if (skill.type === "physical") {
     const effArmor = Math.max(enemy.value.armor - hero.value.pen, 0);
     let dmg = applyDefense(raw, effArmor);
-    if (critEnabled.value) dmg *= hero.value.critMultiplier;
+    if (isCrit) dmg *= hero.value.critMultiplier;
     return dmg;
   }
 
@@ -965,7 +1269,7 @@ function calculateSingleDamage(skill) {
   return 0;
 }
 
-function calculateBasicAttackDamage() {
+function calculateBasicAttackDamage(isCrit = false) {
   let raw = hero.value.atk;
 
   // 🔥 MARK BONUS
@@ -973,14 +1277,26 @@ function calculateBasicAttackDamage() {
     raw += MARK_BONUS_FLAT + hero.value.maxHp * MARK_BONUS_HP_RATIO;
   }
 
-  const effArmor = Math.max(enemy.value.armor - hero.value.pen, 0);
+  let bonusTrueDamage = 0;
+  const now = performance.now();
+  for (const [name, buff] of Object.entries(activeBuffs.value)) {
+    if (buff.expires >= now && buff.stats.nextBasicAttackTrueDamage && buff.stats.charges > 0) {
+      bonusTrueDamage += buff.stats.nextBasicAttackTrueDamage;
+      activeBuffs.value[name].stats.charges--;
+      if (buff.stats.nextBasicAttackSlow) {
+         combatCtx.value.addDebuff(`${name}_slow`, { movementSpeedPercent: buff.stats.nextBasicAttackSlow.amount }, buff.stats.nextBasicAttackSlow.duration);
+      }
+    }
+  }
+
+  const effArmor = Math.max(enemyStats.value.armor - hero.value.pen, 0);
   let dmg = applyDefense(raw, effArmor);
 
-  if (critEnabled.value) {
+  if (isCrit) {
     dmg *= hero.value.critMultiplier;
   }
 
-  return Math.round(dmg);
+  return Math.round(dmg) + Math.round(bonusTrueDamage);
 }
 
 async function tapBasicAttack() {
@@ -992,7 +1308,15 @@ async function tapBasicAttack() {
   };
 
   await delay(ACTION_DELAY);
-  let dmg = calculateBasicAttackDamage();
+
+  const isCrit = Math.random() * 100 <= hero.value.critChance;
+
+  combatCtx.value.emit('attack', enemy.value);
+  combatCtx.value.emit('basic_attack', enemy.value);
+
+  let damageInfo = { amount: calculateBasicAttackDamage(isCrit), multiplier: 1.0, isBasicAttack: true };
+  combatCtx.value.emit('before_damage', enemy.value, damageInfo);
+  let dmg = Math.round(damageInfo.amount * damageInfo.multiplier);
 
   // 🔥 ARRIVAL TRUE DAMAGE
   if (battleState.value.combat.arrivalActive) {
@@ -1003,8 +1327,7 @@ async function tapBasicAttack() {
   // 🔥 INSPIRE HEAL
   if (battleState.value.combat.inspireActive && battleState.value.combat.inspireHitsLeft > 0) {
      const heal = 60 + (hero.value.atk * 0.15) + (hero.value.magic * 0.1);
-     hero.value.hp = Math.min(hero.value.hp + Math.round(heal), hero.value.maxHp);
-     battleState.value.hero.hp = hero.value.hp;
+     combatCtx.value.restoreHp(heal);
      battleState.value.combat.inspireHitsLeft--;
 
      if (battleState.value.combat.inspireHitsLeft <= 0) {
@@ -1013,15 +1336,23 @@ async function tapBasicAttack() {
   }
 
   battleState.value.enemy.hp = Math.max(battleState.value.enemy.hp - dmg, 0);
+  enemy.value.hp = battleState.value.enemy.hp;
 
   battleState.value.combat.lastDamage = dmg;
-  battleState.value.combat.crit = critEnabled.value;
+  battleState.value.combat.crit = isCrit;
+
+  combatCtx.value.emit('deal_damage', enemy.value, { amount: dmg, isBasicAttack: true });
+  combatCtx.value.emit('damage', enemy.value, { amount: dmg, isBasicAttack: true });
+  combatCtx.value.emit('basic_attack_damage', dmg);
+  combatCtx.value.emit('hit', enemy.value);
+  if (isCrit) combatCtx.value.emit('critical_hit');
 
   // 🔥 TRIGGER ANIMATION
-  battleRef.value?.playBasicAttack(dmg);
+  battleRef.value?.playBasicAttack(dmg, isCrit);
 
   registerComboHit(dmg);
   startBasicAttackCooldown();
+  combatCtx.value.resetCombatTimer();
 }
 
 function startComboCountdown() {
@@ -1099,19 +1430,33 @@ async function tapSkill(skill) {
 
   // 🔥 NORMAL SKILL
   activeSkill.value = skill;
+  combatCtx.value.emit('skill_cast', skill);
 
   await delay(ACTION_DELAY); // ⏳ PROJECTILE / TRAVEL TIME
 
-  const dmg = Math.round(calculateSingleDamage(skill));
+  const isCrit = skill.type === 'physical' && (Math.random() * 100 <= hero.value.critChance);
+
+  let damageInfo = { amount: calculateSingleDamage(skill, isCrit), multiplier: 1.0, isSkill: true };
+  combatCtx.value.emit('before_damage', enemy.value, damageInfo);
+  
+  let dmg = Math.round(damageInfo.amount * damageInfo.multiplier);
   battleState.value.enemy.hp = Math.max(battleState.value.enemy.hp - dmg, 0);
+  enemy.value.hp = battleState.value.enemy.hp;
 
   applyMark();
   applyAkaiShield();
 
-  battleRef.value?.playSkill(dmg, critEnabled.value);
+  combatCtx.value.emit('deal_damage', enemy.value, { amount: dmg, isSkill: true });
+  combatCtx.value.emit('damage', enemy.value, { amount: dmg, isSkill: true });
+  combatCtx.value.emit('skill_hit', enemy.value);
+  combatCtx.value.emit('hit', enemy.value);
+  if (isCrit) combatCtx.value.emit('critical_hit');
+
+  battleRef.value?.playSkill(dmg, isCrit);
 
   registerComboHit(dmg);
   startCooldown(skill);
+  combatCtx.value.resetCombatTimer();
 }
 
 function resetComboAndCooldowns() {
@@ -1299,14 +1644,13 @@ const finalDamage = computed(() => {
   }
 
   if (skill.type === "physical") {
-    const effArmor = Math.max(enemy.value.armor - hero.value.pen, 0);
+    const effArmor = Math.max(enemyStats.value.armor - hero.value.pen, 0);
     let dmg = applyDefense(raw, effArmor);
-    if (critEnabled.value) dmg *= hero.value.critMultiplier;
     return Math.round(dmg);
   }
 
   if (skill.type === "magic") {
-    const effMR = Math.max(enemy.value.magicDef - hero.value.magicPen, 0);
+    const effMR = Math.max(enemyStats.value.magicDef - hero.value.magicPen, 0);
     return Math.round(applyDefense(raw, effMR));
   }
 

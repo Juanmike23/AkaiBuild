@@ -32,37 +32,58 @@
   <div class="hud-grid">
  <div class="hud-stat" data-tip="HP Regen">
   <span class="stat-label"><PhPlusSquare /> <span class="stat-name">HP Regen</span></span>
-  <span class="stat-value">{{ Math.round(state.hero.hpRegen) }}</span>
+  <span class="stat-value">
+    {{ Math.round(state.hero.baseHpRegen ?? state.hero.hpRegen) }}
+    <span v-if="state.hero.bonusHpRegen" class="bonus-text">+{{ Math.round(state.hero.bonusHpRegen) }}</span>
+  </span>
 </div>
 
 <div class="hud-stat" data-tip="Attack">
   <span class="stat-label"><PhSword /> <span class="stat-name">Attack</span></span>
-  <span class="stat-value">{{ Math.round(state.hero.atk) }}</span>
+  <span class="stat-value">
+    {{ Math.round(state.hero.baseAtk ?? state.hero.atk) }}
+    <span v-if="state.hero.bonusAtk" class="bonus-text">+{{ Math.round(state.hero.bonusAtk) }}</span>
+  </span>
 </div>
 
 <div class="hud-stat" data-tip="Magic Power">
   <span class="stat-label"><PhMagicWand /> <span class="stat-name">Magic Power</span></span>
-  <span class="stat-value">{{ Math.round(state.hero.magic) }}</span>
+  <span class="stat-value">
+    {{ Math.round(state.hero.baseMagic ?? state.hero.magic) }}
+    <span v-if="state.hero.bonusMagic" class="bonus-text">+{{ Math.round(state.hero.bonusMagic) }}</span>
+  </span>
 </div>
 
 <div class="hud-stat" data-tip="Armor">
   <span class="stat-label"><PhShieldCheckered /> <span class="stat-name">Armor</span></span>
-  <span class="stat-value">{{ Math.round(state.hero.armor) }}</span>
+  <span class="stat-value">
+    {{ Math.round(state.hero.baseArmor ?? state.hero.armor) }}
+    <span v-if="state.hero.bonusArmor" class="bonus-text">+{{ Math.round(state.hero.bonusArmor) }}</span>
+  </span>
 </div>
 
 <div class="hud-stat" data-tip="Magic Defense">
   <span class="stat-label"><PhShield /> <span class="stat-name">Magic Def</span></span>
-  <span class="stat-value">{{ Math.round(state.hero.magicDef) }}</span>
+  <span class="stat-value">
+    {{ Math.round(state.hero.baseMagicDef ?? state.hero.magicDef) }}
+    <span v-if="state.hero.bonusMagicDef" class="bonus-text">+{{ Math.round(state.hero.bonusMagicDef) }}</span>
+  </span>
 </div>
 
 <div class="hud-stat" data-tip="Attack Speed">
   <span class="stat-label"><PhLightning /> <span class="stat-name">Atk Speed</span></span>
-  <span class="stat-value">{{ state.hero.attackSpeed.toFixed(2) }}</span>
+  <span class="stat-value">
+    {{ (state.hero.baseAs ?? state.hero.attackSpeed).toFixed(2) }}
+    <span v-if="state.hero.bonusAs" class="bonus-text">+{{ state.hero.bonusAs.toFixed(2) }}</span>
+  </span>
 </div>
 
 <div class="hud-stat" data-tip="Move Speed">
   <span class="stat-label"><PhBoot /> <span class="stat-name">Move Speed</span></span>
-  <span class="stat-value">{{ Math.round(state.hero.moveSpeed) }}</span>
+  <span class="stat-value">
+    {{ Math.round(state.hero.baseMs ?? state.hero.moveSpeed) }}
+    <span v-if="state.hero.bonusMs" class="bonus-text">+{{ Math.round(state.hero.bonusMs) }}</span>
+  </span>
 </div>
 
   </div>
@@ -165,6 +186,7 @@ const showReset = ref(false);
 let resetTimer = null;
 
 const showHeroStats = ref(true); // start compact
+const showControls = ref(false); 
 
 
 const heroWrap = ref(null);
@@ -202,14 +224,15 @@ onMounted(() => {
   });
 });
 
-function playBasicAttack(dmg) {
+function playBasicAttack(dmg, crit = false) {
   gsap
     .timeline()
     .to(heroWrap.value, { x: 20, duration: 0.12 })
     .to(heroWrap.value, { x: 0, duration: 0.15 });
 
   enemyHit(dmg);
-  showDamage(dmg);
+  crit && enemyCrit();
+  showDamage(dmg, crit);
 }
 
 function playSkill(dmg, crit = false) {
@@ -219,6 +242,12 @@ function playSkill(dmg, crit = false) {
     .to(heroWrap.value, { scale: 1, duration: 0.2 });
 
   enemyHit(dmg);
+  crit && enemyCrit();
+  showDamage(dmg, crit);
+}
+
+function playItemProc(dmg, crit = false) {
+  enemyHit();
   crit && enemyCrit();
   showDamage(dmg, crit);
 }
@@ -238,37 +267,57 @@ function enemyHit() {
     { x: -6, yoyo: true, repeat: 3, duration: 0.05 }
   );
 }
+
+let batchedDamage = 0;
+let batchedCrit = false;
+let batchTimer = null;
+
 function showDamage(value, crit = false) {
   if (!enemyWrap.value || !damageLayer.value) return;
 
-  const enemyRect = enemyWrap.value.getBoundingClientRect();
-  const layerRect = damageLayer.value.getBoundingClientRect();
+  batchedDamage += value;
+  if (crit) batchedCrit = true;
 
-  const el = document.createElement("div");
-  el.className = `damage ${crit ? "crit" : ""}`;
-  el.textContent = Math.round(value);
+  // Wait for all simultaneous passive procs to finish in this tick
+  if (!batchTimer) {
+    batchTimer = setTimeout(() => {
+      const dmg = Math.round(batchedDamage);
+      const isCrit = batchedCrit;
 
-  // 🎯 POSITION ABOVE ENEMY
-  el.style.left = enemyRect.left + enemyRect.width / 2 - layerRect.left + "px";
+      batchedDamage = 0;
+      batchedCrit = false;
+      batchTimer = null;
 
-  el.style.top = enemyRect.top - layerRect.top + 20 + "px";
+      if (dmg <= 0) return; // Hide 0 damage hits (like Golden Staff triggers)
 
-  el.style.transform = "translateX(-50%)";
+      const enemyRect = enemyWrap.value.getBoundingClientRect();
+      const layerRect = damageLayer.value.getBoundingClientRect();
 
-  damageLayer.value.appendChild(el);
+      const el = document.createElement("div");
+      el.className = `damage ${isCrit ? "crit" : ""}`;
+      el.textContent = dmg;
 
-  gsap.fromTo(
-    el,
-    { y: -40, opacity: 1, scale: crit ? 1.2 : 1 },
-    {
-      y: -80,
-      opacity: 0,
-      scale: 1,
-      duration: 0.9,
-      ease: "power2.out",
-      onComplete: () => el.remove(),
-    }
-  );
+      // 🎯 POSITION ABOVE ENEMY
+      el.style.left = enemyRect.left + enemyRect.width / 2 - layerRect.left + "px";
+      el.style.top = enemyRect.top - layerRect.top + 20 + "px";
+      el.style.transform = "translateX(-50%)";
+
+      damageLayer.value.appendChild(el);
+
+      gsap.fromTo(
+        el,
+        { y: -40, opacity: 1, scale: isCrit ? 1.2 : 1 },
+        {
+          y: -80,
+          opacity: 0,
+          scale: 1,
+          duration: 0.9,
+          ease: "power2.out",
+          onComplete: () => el.remove(),
+        }
+      );
+    }, 0);
+  }
 }
 
 function showResetNotice() {
@@ -284,6 +333,7 @@ function showResetNotice() {
 defineExpose({
   playBasicAttack,
   playSkill,
+  playItemProc,
   showResetNotice, // 👈 expose
 });
 </script>
@@ -608,6 +658,11 @@ defineExpose({
 }
 .stat-value {
   font-weight: 800;
+}
+.bonus-text {
+  color: #4ade80;
+  font-size: 11px;
+  margin-left: 2px;
 }
 .hud-stat {
   position: relative;

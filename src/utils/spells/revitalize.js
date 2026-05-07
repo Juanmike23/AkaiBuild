@@ -1,5 +1,5 @@
 // Revitalize logic
-export function handleRevitalize({ hero, battleState }) {
+export function handleRevitalize({ hero, combatCtx }) {
   const healPerTick = hero.value.maxHp * 0.025;
   let ticks = 0;
   
@@ -9,8 +9,9 @@ export function handleRevitalize({ hero, battleState }) {
       return;
     }
     
-    hero.value.hp = Math.min(hero.value.hp + Math.round(healPerTick), hero.value.maxHp);
-    battleState.value.hero.hp = hero.value.hp;
+    if (combatCtx) {
+      combatCtx.restoreHp(healPerTick);
+    }
     
     ticks++;
   }, 500);

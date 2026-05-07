@@ -1,12 +1,7 @@
 // Sprint logic
-export function handleSprint({ hero, battleState }) {
-  const speedBuff = hero.value.moveSpeed * 0.50;
-  
-  hero.value.moveSpeed += speedBuff;
-  battleState.value.hero.moveSpeed = hero.value.moveSpeed;
-  
-  setTimeout(() => {
-    hero.value.moveSpeed -= speedBuff;
-    battleState.value.hero.moveSpeed = hero.value.moveSpeed;
-  }, 6000);
+export function handleSprint({ combatCtx }) {
+  if (combatCtx) {
+    // Sprint gives 50% extra movement speed for 6 seconds
+    combatCtx.addBuff('sprint', { movementSpeedPercent: 50 }, 6);
+  }
 }
